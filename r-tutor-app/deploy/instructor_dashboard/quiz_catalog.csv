@@ -99,10 +99,10 @@
 "ggplot_grammar_quiz","module-5-basic-plots-with-ggplot2","What does ggplot(fish_clean, aes(x = length_mm, y = weight_g)) + geom_point(aes(color = ""blue"")) draw?","wrong_blue","Blue points, with no legend",5,27
 "ggplot_grammar_quiz","module-5-basic-plots-with-ggplot2","What does ggplot(fish_clean, aes(x = length_mm, y = weight_g)) + geom_point(aes(color = ""blue"")) draw?","wrong_error","An error",5,27
 "ggplot_grammar_quiz","module-5-basic-plots-with-ggplot2","What does ggplot(fish_clean, aes(x = length_mm, y = weight_g)) + geom_point(aes(color = ""blue"")) draw?","wrong_none","An empty plot with no points",5,27
-"ggplot_warning_quiz","module-5-histograms","What does that warning mean?","correct","The 2 fish with a missing weight were left out of the plot",5,28
-"ggplot_warning_quiz","module-5-histograms","What does that warning mean?","wrong_wrong","The plot is wrong and needs to be redone",5,28
-"ggplot_warning_quiz","module-5-histograms","What does that warning mean?","wrong_bins","Two of the bins were empty",5,28
-"ggplot_warning_quiz","module-5-histograms","What does that warning mean?","wrong_deleted","2 rows were deleted from fish_clean",5,28
+"ggplot_warning_quiz","module-5-histograms","What does that warning about 2 removed rows mean?","correct","The 2 fish with a missing weight were left out of the plot",5,28
+"ggplot_warning_quiz","module-5-histograms","What does that warning about 2 removed rows mean?","wrong_wrong","The plot is wrong and needs to be redone",5,28
+"ggplot_warning_quiz","module-5-histograms","What does that warning about 2 removed rows mean?","wrong_bins","Two of the bins were empty",5,28
+"ggplot_warning_quiz","module-5-histograms","What does that warning about 2 removed rows mean?","wrong_deleted","2 rows were deleted from fish_clean",5,28
 "markdown_quiz","module-5-working-habits","Someone sends you analysis.Rmd. How do you get the finished report, with the text, code, and results together?","correct","Open it in RStudio and click Knit",5,29
 "markdown_quiz","module-5-working-habits","Someone sends you analysis.Rmd. How do you get the finished report, with the text, code, and results together?","wrong_console","Copy the code chunks into the Console",5,29
 "markdown_quiz","module-5-working-habits","Someone sends you analysis.Rmd. How do you get the finished report, with the text, code, and results together?","wrong_rename","Rename it to analysis.R and click Source",5,29

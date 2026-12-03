@@ -3725,6 +3725,88 @@ evaluate_cumulative_plot_exercise <- function(user_code, result, stage) {
 
   list(passed = passed, message = feedback_message)
 }
+
+# "Try it together" steps for Module 5 (guided_steps_ui() in R/tutor_utils.R).
+# Plots can't be shown in a step's feedback, so these are mostly choice and
+# number steps about reading plotting code.
+M5_GUIDED_GGPLOT <- list(
+  list(type = "choice", answer = "right",
+       choices = c("aes(x = length_mm, y = weight_g)" = "right",
+                   "aes(x = weight_g, y = length_mm)" = "swapped",
+                   "aes(length_mm = x, weight_g = y)" = "backwards"),
+       prompt = "You want length along the bottom (x) and weight up the side (y). Which `aes()` does that?",
+       hint = "Inside `aes()`, it's always `axis = column`.",
+       success = "Right: `x = length_mm`, `y = weight_g`."),
+  list(type = "choice", answer = "aes",
+       choices = c("ggplot(fish_clean, aes(x = length_mm, y = weight_g, color = lake_site))" = "aes",
+                   "geom_point(color = lake_site)" = "outside",
+                   "aes(color = \"lake_site\")" = "quoted"),
+       prompt = "You want each **lake** in its own color. Which puts `lake_site` in the right place?",
+       hint = "Color that comes **from a column** goes inside `aes()`, with no quotes around the column name.",
+       success = "Right: inside `aes()`, `lake_site` refers to the column, so each lake gets its own color and a legend."),
+  list(type = "choice", answer = "points",
+       choices = c("One point per fish: species along the bottom, weight up the side" = "points",
+                   "One bar per species, as tall as its average weight" = "bars",
+                   "One point per species, at its average weight" = "averages"),
+       prompt = "Read this as a sentence: `ggplot(fish_clean, aes(x = species, y = weight_g)) + geom_point()`. What does it draw?",
+       hint = "`fish_clean` has one row per fish, and `geom_point()` draws one point per row.",
+       success = "Right: one point per fish (except fish with no recorded weight, which can't be placed).")
+)
+
+M5_GUIDED_BARS <- list(
+  list(type = "choice", answer = "bar",
+       choices = c("ggplot(fish_clean, aes(x = species)) + geom_bar()" = "bar",
+                   "ggplot(fish_clean, aes(x = species)) + geom_col()" = "col_no_y"),
+       prompt = "`fish_clean` has one row per fish. You want one bar per species, as tall as **how many fish** of that species were caught. Which line?",
+       hint = "Which geom counts rows for you, with no y needed?",
+       success = "Right: `geom_bar()` counts the rows for each species. `geom_col()` would need a y value."),
+  list(type = "number", answer = 5,
+       prompt = "A table has one row per fish: 5 from North Lake and 5 from South Lake. With `aes(x = lake_site)` and `geom_bar()`, how tall is each bar?",
+       hint = "`geom_bar()` counts the rows for each lake.",
+       success = "Right: 5 rows each, so two bars of height 5."),
+  list(type = "choice", answer = "one",
+       choices = c("1" = "one", "The average length" = "mean", "An error" = "error"),
+       prompt = "Now the data is a **summary**: `summarize()` made one row per species, with a `mean_length` column. If you draw it with `geom_bar()`, how tall is every bar?",
+       hint = "`geom_bar()` counts rows. How many rows does each species have in the summary?",
+       success = "Right: 1, because there's one row per species. For heights you already have, use `geom_col()` with `y =`.")
+)
+
+M5_GUIDED_HIST <- list(
+  list(type = "number", answer = 4,
+       prompt = "Seven water temperatures (°C): 11, 14, 16, 17, 18, 19, 22. With bins 10-15, 15-20 and 20-25, how many temperatures fall in the **15-20** bin?",
+       hint = "Count the values from 15 up to 20.",
+       success = "Right: 16, 17, 18 and 19."),
+  list(type = "choice", answer = "low",
+       choices = c("10-15" = "low", "15-20" = "mid", "20-25" = "high"),
+       prompt = "The 15-20 bar is 4 tall. How tall are the others, and which bin is **second** tallest?",
+       hint = "Count 10-15 (11 and 14) and 20-25 (22).",
+       success = "Right: 10-15 has 2 values, 20-25 has 1. Most of the temperatures sit between 15 and 20."),
+  list(type = "choice", answer = "numbers",
+       choices = c("length_mm" = "numbers", "species" = "text", "lake_site" = "text2"),
+       prompt = "Which `fish_clean` column can you draw a histogram of?",
+       hint = "A histogram splits **numbers** into ranges.",
+       success = "Right: `length_mm` is numbers. For text columns like `species`, use a bar chart of counts instead.")
+)
+
+M5_GUIDED_DEBUG <- list(
+  list(type = "choice", answer = "library",
+       choices = c("library(ggplot2) hasn't been run" = "library", "ggplot is misspelled" = "spelling", "fish_clean is empty" = "empty"),
+       prompt = "You open RStudio fresh and run a plotting script. It stops with `could not find function \"ggplot\"`. What's the most likely cause?",
+       hint = "Module 2: a package has to be loaded each session.",
+       success = "Right: load the package with `library(ggplot2)` first."),
+  list(type = "choice", answer = "text",
+       choices = c("\"North lake\" doesn't match \"North Lake\" in the data, so no rows are kept" = "text",
+                   "ggplot can't plot lakes" = "cant",
+                   "There are no fish from North Lake" = "none"),
+       prompt = "`fish_clean |> filter(lake_site == \"North lake\") |> ggplot(aes(x = length_mm, y = weight_g)) + geom_point()` runs with no error, but the plot is **empty**. Why?",
+       hint = "Compare the text in the code with how it's written in the data, letter by letter.",
+       success = "Right: text has to match exactly, capitals included. An empty plot is a clue to check the filter."),
+  list(type = "choice", answer = "plus",
+       choices = c("ggplot layers are joined with +, not |>" = "plus", "geom_point() needs an argument" = "arg", "The pipe can't be used with fish_clean" = "pipe"),
+       prompt = "`ggplot(fish_clean, aes(x = length_mm, y = weight_g)) |> geom_point()` gives an error. What's wrong?",
+       hint = "How are ggplot layers joined?",
+       success = "Right: the pipe passes data between steps; `+` adds layers to a plot.")
+)
 ```
 
 ```{r, context="server"}
@@ -3752,7 +3834,7 @@ quiz_question_server(input, output, session, "ggplot_warning_quiz", module_numbe
 ))
 
 quiz_question_server(input, output, session, "markdown_quiz", module_number = 5, list(
-  correct = list(correct = TRUE, message = "Correct! Knit runs all the code and weaves its results into the text, producing the finished report (HTML, Word, or PDF)."),
+  correct = list(correct = TRUE, message = "Correct! Knit runs all the code and weaves its results into the text, producing the finished report as a web page or document."),
   wrong_console = list(correct = FALSE, message = "That would run the code, but you'd lose the report around it -- the text, headings, and figures together."),
   wrong_rename = list(correct = FALSE, message = "Renaming doesn't convert anything -- and the text parts would become errors in a plain script.")
 ))
@@ -3810,34 +3892,82 @@ exercise_server(
   evaluate_fn = function(user_code, result, envir, stage) evaluate_cumulative_plot_exercise(user_code, result, stage),
   has_plot_output = TRUE
 )
+
+guided_steps_server(input, output, session, "m5_ggplot_steps", M5_GUIDED_GGPLOT)
+guided_steps_server(input, output, session, "m5_bars_steps", M5_GUIDED_BARS)
+guided_steps_server(input, output, session, "m5_hist_steps", M5_GUIDED_HIST)
+guided_steps_server(input, output, session, "m5_debug_steps", M5_GUIDED_DEBUG)
 ```
 
 ## Module 5: Welcome back
 
-This module turns `fish_clean` into plots with `ggplot2`. You'll mostly **adjust and fix** plotting code rather than write it from a blank page -- which is how plotting code usually gets used, whether it comes from a colleague, an old script, or an AI. The module ends with a few working habits that keep code runnable on someone else's computer.
+::: {.lesson-goal}
+**By the end of this module:** I can make and fix scatter plots, bar charts and histograms with ggplot2, like fish length against weight colored by species, spot a plot that runs but is still wrong, and keep my scripts working on anyone's computer.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- `fish_clean` is the cleaned-up fish table from Module 4: one row per fish, with `species`, `length_mm`, `weight_g` and `lake_site`. ([Module 4: Welcome back](#module-4-welcome-back))
+- The pipe `|>` hands the result of one step to the next. Read it as "then." ([The pipe operator](#module-4-the-pipe-operator))
+- `filter()` keeps the rows that match, and text has to match exactly. ([Filtering and selecting](#module-4-filtering-and-selecting))
+- `group_by()` + `summarize()` gives one row per group, like an average for each species. ([Grouping and summarizing](#module-4-grouping-and-summarizing))
+- Arguments can have names, like `digits = 2`. ([Getting help](#module-2-getting-help))
+- A relative path starts from the working directory. ([Working directory](#module-1-working-directory))
+:::
+
+This module turns `fish_clean` into plots with the `ggplot2` package. You'll mostly **adjust and fix** plotting code rather than write it from a blank page. That's how plotting code usually gets used, whether it comes from a colleague, an old script, or an AI assistant. The module ends with a few working habits that keep code running on someone else's computer.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). When you get stuck on an exercise, open **Ask the Tutor** under it.
 
 ## Module 5: Basic plots with ggplot2
 
-Every `ggplot2` plot has the same shape:
+::: {.lesson-goal}
+**Goal:** I can read and change a ggplot: which columns go on each axis, what draws the marks, and what sets the color.
+:::
 
-- **`ggplot(data, aes(...))`** starts the plot. `aes()` ("aesthetics") **maps columns to visual properties**: which column goes on x, which on y, which sets the color.
-- **`+ geom_...()`** adds a layer that draws something: `geom_point()` for points, `geom_col()` for bars, `geom_histogram()` for a distribution.
+Every `ggplot2` plot is built the same way, so once you can read one, you can read them all.
 
-Layers are joined with `+`, not the pipe.
+### How it works
 
-```{r ggplot-demo, echo=TRUE, fig.height=3}
+| Part | Example | What it does |
+|---|---|---|
+| `ggplot(data, ...)` | `ggplot(fish_clean, ...)` | picks the data |
+| `aes(...)` | `aes(x = species, y = length_mm)` | **maps columns** to parts of the plot: x, y, color, size |
+| `+ geom_...()` | `+ geom_point()` | adds a layer that draws: `geom_point()` points, `geom_col()` bars, `geom_histogram()` a histogram |
+
+- Layers are joined with `+`, not the pipe.
+- **Inside `aes()`** means "take this from a column in the data." **Outside `aes()`** means "use this one value for everything": `geom_point(color = "blue")` makes every point blue.
+- Read it left to right as a sentence: "Using `fish_clean`, put `species` on the x-axis and `length_mm` on the y-axis, then draw points."
+
+```{r ggplot-demo, echo=TRUE, fig.height=3, warning=FALSE}
 ggplot(fish_clean, aes(x = species, y = length_mm)) +
   geom_point()
 ```
 
-**Inside `aes()`** means "take this from a column in the data." **Outside `aes()`** means "use this fixed value for everything": `geom_point(color = "blue")` makes every point blue.
+### Watch it done
 
-<details>
-<summary><strong>New to plotting code?</strong> How to read a ggplot line.</summary>
+::: {.worked-example}
+**Task:** plot each fish's weight by lake, with every point dark green.
 
-Read it left to right as a sentence: "Using `fish_clean`, put `species` on the x-axis and `length_mm` on the y-axis, then draw points." Each `+` adds one more instruction -- another layer, a title, a color scale. You can delete a layer and the rest still works, which makes ggplot code easy to take apart when something looks wrong.
+1. **Pick the data:** `ggplot(fish_clean, ...)`
+2. **Map the columns:** lake along the bottom, weight up the side: `aes(x = lake_site, y = weight_g)`
+3. **Choose what draws:** one point per fish: `+ geom_point(...)`
+4. **Set a fixed color:** the same color for every point, so it goes **outside** `aes()`: `geom_point(color = "darkgreen")`
 
-</details>
+```{r ggplot-worked, echo=TRUE, fig.height=3, warning=FALSE}
+ggplot(fish_clean, aes(x = lake_site, y = weight_g)) +
+  geom_point(color = "darkgreen")
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m5_ggplot_steps", M5_GUIDED_GGPLOT)
+```
+
+### Your turn: color by species
 
 ```{r, echo=FALSE}
 quiz_question_ui("ggplot_grammar_quiz", "What does ggplot(fish_clean, aes(x = length_mm, y = weight_g)) + geom_point(aes(color = \"blue\")) draw?", c(
@@ -3848,9 +3978,7 @@ quiz_question_ui("ggplot_grammar_quiz", "What does ggplot(fish_clean, aes(x = le
 ))
 ```
 
-### Practice: color by species
-
-Change this plot so each point is colored by its `species`.
+Now the exercise. Change this plot so each point is colored by its `species`.
 
 ```{r, echo=FALSE}
 exercise_ui("scatter_exercise", "ggplot(fish_clean, aes(x = length_mm, y = weight_g)) +\n  geom_point()", has_plot_output = TRUE)
@@ -3874,10 +4002,34 @@ accordion(
 
 ## Module 5: Bar charts from summarized data
 
-Bar charts usually show *summarized* data -- exactly what `group_by()` + `summarize()` produce -- and you can pipe a summary straight into `ggplot()`. There are two bar geoms, and mixing them up is a common silent mistake:
+::: {.lesson-goal}
+**Goal:** I can draw a bar chart from summarized data, and choose between `geom_col()` and `geom_bar()`.
+:::
 
-- **`geom_col()`** draws each bar at the height of a **y value you already have**.
-- **`geom_bar()`** **counts rows** itself and draws that count -- no y needed.
+Bar charts usually show summaries, like an average for each group. There are two bar geoms, and mixing them up is a common mistake that runs without any error.
+
+### How it works
+
+| Geom | Bar height comes from | Needs `y =`? |
+|---|---|---|
+| `geom_col()` | a column of numbers **you already have** | yes |
+| `geom_bar()` | a **count of rows** it does itself | no |
+
+Here's `geom_bar()` on the full fish table. Each bar counts the rows (fish) for one species:
+
+```{r bar-count-demo, echo=TRUE, fig.height=2.6}
+ggplot(fish_clean, aes(x = species)) +
+  geom_bar()
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** what's the average fish length in each lake?
+
+1. **Summarize first:** one row per lake, with its average length. (`na.rm = TRUE` skips the missing length.)
+2. **Pipe the summary into `ggplot()`:** lake along the bottom, the average as the height: `aes(x = lake_site, y = mean_length)`
+3. **Pick the geom:** the heights already exist in `mean_length`, so use `geom_col()`.
 
 ```{r bar-demo, echo=TRUE, fig.height=3}
 fish_clean |>
@@ -3886,8 +4038,15 @@ fish_clean |>
   ggplot(aes(x = lake_site, y = mean_length)) +
   geom_col()
 ```
+:::
 
-### Practice: fix the bar chart
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m5_bars_steps", M5_GUIDED_BARS)
+```
+
+### Your turn: fix the bar chart
 
 This should show each species' **mean weight**. It runs, but every bar has a height of 1. Fix it.
 
@@ -3913,17 +4072,47 @@ accordion(
 
 ## Module 5: Histograms
 
-A histogram shows how one numeric column is **distributed**: it splits the values into bins and counts how many fall in each. `bins` sets how many.
+::: {.lesson-goal}
+**Goal:** I can draw a histogram to see how one column's values are spread out, and set the number of bins.
+:::
+
+A histogram answers "what values are common, and what's rare?" for one column of numbers, like the lengths of every fish caught.
+
+### How it works
+
+- A histogram splits the range of values into equal-width ranges called **bins**, then draws one bar per bin, as tall as the number of values in it.
+- `geom_histogram()` needs only `x =`. It does the counting itself.
+- `bins =` sets how many bins. Too few hides the shape; too many makes it spiky.
+- Values that are missing (`NA`) can't go in any bin, so ggplot leaves them out and prints a warning saying how many.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** see how fish weights are spread out.
+
+1. **By hand first, with a few numbers:** depths of 12, 18, 21, 25, 27, 34 and 48 cm, in bins 10 cm wide. 10-20 has 2 values, 20-30 has 3, 30-40 has 1 and 40-50 has 1. Those counts are the bar heights.
+2. **Now in R, for every fish's weight:** put `weight_g` on x, and add `geom_histogram()` with 6 bins.
 
 ```{r histogram-demo, echo=TRUE, fig.height=3}
 ggplot(fish_clean, aes(x = weight_g)) +
   geom_histogram(bins = 6)
 ```
 
+3. **Read it:** most fish are light (Bluegill and perch), with a few heavy bass far to the right.
+:::
+
 Running that in RStudio also prints: `Removed 2 rows containing non-finite outside the scale range (stat_bin())`.
 
+### Try it together
+
 ```{r, echo=FALSE}
-quiz_question_ui("ggplot_warning_quiz", "What does that warning mean?", c(
+guided_steps_ui("m5_hist_steps", M5_GUIDED_HIST)
+```
+
+### Your turn: histogram of length
+
+```{r, echo=FALSE}
+quiz_question_ui("ggplot_warning_quiz", "What does that warning about 2 removed rows mean?", c(
   "The 2 fish with a missing weight were left out of the plot" = "correct",
   "The plot is wrong and needs to be redone" = "wrong_wrong",
   "Two of the bins were empty" = "wrong_bins",
@@ -3931,9 +4120,7 @@ quiz_question_ui("ggplot_warning_quiz", "What does that warning mean?", c(
 ))
 ```
 
-### Practice: histogram of length
-
-Finish this so it draws a histogram of `length_mm` with **8 bins**.
+Now the exercise. Finish this so it draws a histogram of `length_mm` with **8 bins**.
 
 ```{r, echo=FALSE}
 exercise_ui("histogram_exercise", "ggplot(fish_clean, aes(x = )) +\n  geom_histogram()", has_plot_output = TRUE)
@@ -3957,7 +4144,45 @@ accordion(
 
 ## Module 5: Putting it together
 
-### Practice: debug the plot
+::: {.lesson-goal}
+**Goal:** I can find and fix mistakes in plotting code, including a plot that runs but shows the wrong thing.
+:::
+
+A plot can run without any error and still be wrong. The plot itself is your best clue, if you know what to look for.
+
+### How it works
+
+1. **Run it and read any error.** Fix one thing at a time.
+2. **Look at the plot.** Is it empty? Are the points suspiciously perfect? Is the number of points about right?
+3. **Check each step against the data.** You know roughly what's in the table, so you know roughly what the plot should show.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** someone wrote this to plot each fish's length against its weight.
+
+```r
+ggplot(fish_clean, aes(x = length_mm, y = length_mm)) +
+  geom_points()
+```
+
+1. **Run it:** `could not find function "geom_points"`. The function is `geom_point()`, with no "s". Fix it and run again.
+2. **Look at the plot:** it runs now, but every point sits on a perfectly straight line. Real fish data is never that tidy.
+3. **Check the code against the question:** `y = length_mm`, so it plots length against itself. The question asked for weight. Fix it:
+
+```{r together-plot-worked, echo=TRUE, fig.height=3, warning=FALSE}
+ggplot(fish_clean, aes(x = length_mm, y = weight_g)) +
+  geom_point()
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m5_debug_steps", M5_GUIDED_DEBUG)
+```
+
+### Your turn: debug the plot
 
 An AI assistant wrote this to plot length vs. weight for **Bluegill only**, with a title. There are two bugs: one stops it from running, and one lets it run but plots the wrong thing. Fix both.
 
@@ -3983,9 +4208,31 @@ accordion(
 
 ## Module 5: Working habits
 
+::: {.lesson-goal}
+**Goal:** I can keep a script working on anyone's computer: run a report someone sends me, avoid someone else's `setwd()`, and name files clearly.
+:::
+
 None of these involve new code, but each one decides whether a script still works next month, or on someone else's computer.
 
-**R Markdown.** An `.Rmd` file mixes text with R code and its output -- this course is one. Clicking **Knit** in RStudio runs the code and produces the finished report. You won't need to write one here, but you'll be handed them.
+### How it works
+
+- **R Markdown.** An `.Rmd` file mixes text with R code and its output. This course is one. Clicking **Knit** in RStudio runs all the code and produces the finished report. You won't need to write one here, but you'll be handed them.
+- **Where scripts live, and paths.** Keep a project's scripts and data together in one folder, opened as an RStudio Project, and use relative paths. Watch for scripts that start with `setwd()` pointing at a folder on **someone else's** computer.
+- **File names.** Say what the file does, in lowercase with `_` or `-` and no spaces: `clean_survey_data.R`, not `final_v2_FINAL.R`.
+- **Version control.** Git (often used with the GitHub website) keeps the full history of every change to a project, so you can see what changed and undo a mistake, instead of keeping track with file names. You won't use it in this course; just know what it's for.
+
+### Watch it done
+
+::: {.worked-example}
+**Situation:** a classmate sends you their project folder. Its report, `stream_report.Rmd`, starts with `setwd("C:/Users/jo/Desktop/streams")` and then `read.csv("data/flow.csv")`.
+
+1. **Open the folder as a project:** File > Open Project, and pick the folder's `.Rproj` file. The working directory is now that folder.
+2. **Delete the `setwd()` line:** that folder only exists on Jo's computer. The project already set the working directory.
+3. **Check the path:** `"data/flow.csv"` is relative, so it works from the project folder on any computer.
+4. **Click Knit:** the code runs and the finished report opens.
+:::
+
+### Your turn: working habits
 
 ```{r, echo=FALSE}
 quiz_question_ui("markdown_quiz", "Someone sends you analysis.Rmd. How do you get the finished report, with the text, code, and results together?", c(
@@ -3994,8 +4241,6 @@ quiz_question_ui("markdown_quiz", "Someone sends you analysis.Rmd. How do you ge
   "Rename it to analysis.R and click Source" = "wrong_rename"
 ))
 ```
-
-**Where scripts live, and paths.** Keep a project's scripts and data together in one folder, opened as an RStudio Project, and use relative paths. Watch for scripts copied from someone else that start with `setwd()` pointing at a folder on *someone else's* computer.
 
 ```{r, echo=FALSE}
 quiz_question_ui("scripts_quiz", "A script you were sent starts with setwd(\"C:/Users/maria/Desktop/thesis\") and fails on your computer with: cannot change working directory. Why?", c(
@@ -4006,8 +4251,6 @@ quiz_question_ui("scripts_quiz", "A script you were sent starts with setwd(\"C:/
 ))
 ```
 
-**File names.** Describe what the file does, in lowercase with `_` or `-` and no spaces: `clean_survey_data.R`, not `final_v2_FINAL.R`.
-
 ```{r, echo=FALSE}
 quiz_question_ui("naming_files_quiz", "Which of these is the best file name for a script that cleans survey data?", c(
   "clean_survey_data.R" = "correct",
@@ -4015,8 +4258,6 @@ quiz_question_ui("naming_files_quiz", "Which of these is the best file name for 
   "asdf.R" = "wrong_vague"
 ))
 ```
-
-**Version control.** Git (often with GitHub) keeps the full history of every change to a project, so you can see what changed and undo a mistake -- instead of keeping track with file names. You won't use it in this course; just know what it's for.
 
 ```{r, echo=FALSE}
 quiz_question_ui("version_control_quiz", "What is the main purpose of a version control system like Git?", c(
@@ -4027,6 +4268,20 @@ quiz_question_ui("version_control_quiz", "What is the main purpose of a version 
 ```
 
 ## Module 5: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can make and fix scatter plots, bar charts and histograms with ggplot2, like fish length against weight colored by species, spot a plot that runs but is still wrong, and keep my scripts working on anyone's computer.
+
+**Check yourself.** Can you:
+
+- read and change a ggplot: which columns go on each axis, what draws the marks, and what sets the color?
+- draw a bar chart from summarized data, and choose between `geom_col()` and `geom_bar()`?
+- draw a histogram and set the number of bins?
+- find and fix mistakes in plotting code, including a plot that runs but shows the wrong thing?
+- keep a script working on anyone's computer?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps.
+:::
 
 **If you remember only a few things from this module:**
 
@@ -4062,6 +4317,134 @@ predicted_model_b <- c(125, 335, 205, 100, 270)
 for (nm in c("actual_weights", "predicted_weights", "actual_values", "predicted_model_a", "predicted_model_b")) {
   assign(nm, get(nm), envir = globalenv())
 }
+
+# Lesson-template data. A curve that levels off, for the "line or curve?"
+# worked example, and a tight vs. loose pair for the R-squared picture
+# (R-squared 0.98 vs. 0.74).
+demo_level_x <- 1:30
+demo_level_y <- 50 * (1 - exp(-demo_level_x / 6)) + rnorm(30, sd = 2)
+set.seed(7)
+demo_r2_x <- 1:30
+demo_r2_tight <- 2 * demo_r2_x + rnorm(30, sd = 2)
+demo_r2_loose <- 2 * demo_r2_x + rnorm(30, sd = 14)
+
+# stream_days: the linear-regression worked example (flow = 12.0 + 1.46 x
+# rain). saplings: its guided steps (height = 0.76 + 0.51 x diameter).
+stream_days <- data.frame(rain_mm = c(0, 2, 5, 8, 10, 15, 20), flow_cfs = c(11, 16, 19, 24, 27, 34, 41))
+saplings <- data.frame(diameter_cm = c(2, 4, 5, 7, 9, 12), height_m = c(1.8, 2.9, 3.1, 4.4, 5.2, 6.9))
+assign("stream_days", stream_days, envir = globalenv())
+assign("saplings", saplings, envir = globalenv())
+
+# "Try it together" steps for Module 6 (guided_steps_ui() in R/tutor_utils.R).
+M6_GUIDED_SHAPE <- list(
+  list(type = "number", answer = 2,
+       prompt = "x goes 1, 2, 3, 4 and y goes 3, 5, 7, 9. How much does y go up each time x goes up by 1?",
+       hint = "Subtract each y from the next one: 5 - 3, 7 - 5, ...",
+       success = "Right: 2 every time."),
+  list(type = "choice", answer = "line",
+       choices = c("A straight line: y rises by the same amount every step" = "line", "A curve" = "curve"),
+       prompt = "So is that a straight line or a curve?",
+       hint = "Is the amount y rises by the same every step, or does it change?",
+       success = "Right: a steady rise is a straight line."),
+  list(type = "choice", answer = "curve",
+       choices = c("A straight line" = "line", "A curve: y rises by more and more each step" = "curve"),
+       prompt = "Now x goes 1, 2, 3, 4 and y goes 1, 4, 9, 16. Straight line or curve?",
+       hint = "Work out the rises: 4 - 1, 9 - 4, 16 - 9.",
+       success = "Right: the rises are 3, 5 and 7, getting bigger each step. That's a curve.")
+)
+
+M6_GUIDED_LM <- list(
+  list(type = "code", answer = "height_m",
+       template = "coef(lm(___ ~ diameter_cm, data = saplings))",
+       prompt = "`saplings` has each young tree's trunk diameter (`diameter_cm`) and height (`height_m`). Fit a line that predicts **height** from diameter. Fill in the outcome.",
+       hint = "The outcome, the thing being predicted, goes on the **left** of `~`.",
+       success = "Right. `coef()` shows the intercept and the slope."),
+  list(type = "number", answer = 0.51, tol = 0.01,
+       prompt = "Read the `diameter_cm` number in that output, rounded to 2 decimal places. It's the slope: how many more meters of height go with each extra cm of diameter?",
+       hint = "It's the number under `diameter_cm`, not under `(Intercept)`.",
+       success = "Right: about 0.51 m taller for each extra cm of diameter."),
+  list(type = "number", answer = 5.82, tol = 0.1,
+       prompt = "Use the line to predict the height of a sapling 10 cm across: intercept + slope × 10. (The intercept is about 0.76.)",
+       hint = "0.76 + 0.51 × 10.",
+       success = "Right: about 5.8 m.")
+)
+
+M6_GUIDED_R2 <- list(
+  list(type = "number", answer = 6,
+       prompt = "Four actual values: 2, 4, 9, 9. What's their average?",
+       hint = "Add them up and divide by 4.",
+       success = "Right: 24 / 4 = 6."),
+  list(type = "number", answer = 38,
+       prompt = "How much do they vary around that average? Square each one's distance from 6, then add: (2 - 6)² + (4 - 6)² + (9 - 6)² + (9 - 6)².",
+       hint = "16 + 4 + 9 + 9.",
+       success = "Right: 38. That's the bottom of the fraction."),
+  list(type = "number", answer = 5,
+       prompt = "A model predicted 3, 4, 7, 9. Square each miss (actual minus predicted), then add.",
+       hint = "The misses are -1, 0, 2 and 0.",
+       success = "Right: 1 + 0 + 4 + 0 = 5. That's what the model still misses: the top of the fraction."),
+  list(type = "number", answer = 0.87, tol = 0.01,
+       prompt = "Now R-squared = 1 - 5 / 38. Round to 2 decimal places.",
+       hint = "5 / 38 is about 0.13.",
+       success = "Right: about 0.87. The model accounts for about 87% of the variation.")
+)
+
+M6_GUIDED_RMSE <- list(
+  list(type = "number", answer = 13,
+       prompt = "Actual values 20, 25, 30. Predicted 22, 22, 30. Square each miss, then add them up.",
+       hint = "The misses are 20 - 22, 25 - 22 and 30 - 30.",
+       success = "Right: 4 + 9 + 0 = 13."),
+  list(type = "number", answer = 4.33, tol = 0.01,
+       prompt = "Take the **mean** of those squared misses (there are 3).",
+       hint = "13 / 3.",
+       success = "Right: about 4.33."),
+  list(type = "number", answer = 2.08, tol = 0.01,
+       prompt = "Take the square root. That's the RMSE.",
+       hint = "The square root of 4.33.",
+       success = "Right: about 2.08, in the same units as the values."),
+  list(type = "code", answer = "^2",
+       template = "actual <- c(20, 25, 30)\npredicted <- c(22, 22, 30)\nsqrt(mean((actual - predicted)___))",
+       prompt = "Now in R. Fill in what squares each miss, **inside** `mean()`.",
+       hint = "`^2` squares a number. It goes right after the misses, inside `mean()`.",
+       success = "Right: the same 2.08 you worked out by hand.")
+)
+
+M6_GUIDED_TRAIN <- list(
+  list(type = "choice", answer = "split",
+       choices = c("Fit on 80 fish, then test on the other 20" = "split",
+                   "Fit on all 100, then test on the same 100" = "same",
+                   "Fit on 20, then test on all 100" = "overlap"),
+       prompt = "You have 100 fish. Which is a fair test of how well a model predicts **new** fish?",
+       hint = "The test fish have to be ones the model never learned from.",
+       success = "Right: the 20 held-back fish are new to the model."),
+  list(type = "choice", answer = "fine",
+       choices = c("Probably not: the two errors are close" = "fine", "Yes: the training error is lower" = "memorized"),
+       prompt = "A model's training RMSE is 10 g and its test RMSE is 11 g. Is it memorizing its training data?",
+       hint = "Memorizing shows up as a **big** gap between training and test error.",
+       success = "Right: a small gap means it does about as well on new data."),
+  list(type = "choice", answer = "test",
+       choices = c("The test RMSE" = "test", "The training RMSE" = "training", "Their average" = "average"),
+       prompt = "Which number tells you how well a model will predict new data?",
+       hint = "New data is what the test set stands in for.",
+       success = "Right: report the error on data the model didn't learn from.")
+)
+
+M6_GUIDED_COMPARE <- list(
+  list(type = "choice", answer = "b",
+       choices = c("Model A" = "a", "Model B" = "b", "Can't tell" = "cant"),
+       prompt = "Both models predict lake depth, tested on the same lakes. Model A's RMSE is 4 m; model B's is 3 m. Which predicts better?",
+       hint = "For RMSE, lower means smaller misses.",
+       success = "Right: B's predictions are off by less."),
+  list(type = "choice", answer = "no",
+       choices = c("No: it was tested on its own training data" = "no", "Yes: 2 m is lower than 3 m" = "yes"),
+       prompt = "Model C has an RMSE of 2 m, but measured on the lakes it was trained on. Does it beat B?",
+       hint = "Were the two tested on the same, new lakes?",
+       success = "Right: it's not a fair comparison. Test both on the same new data."),
+  list(type = "code", answer = "pred_b",
+       template = "actual <- c(5, 7, 9)\npred_a <- c(6, 7, 7)\npred_b <- c(5, 8, 9)\nsqrt(mean((actual - ___)^2))",
+       prompt = "Model A's RMSE here is about 1.29. Fill in the blank to get model B's RMSE.",
+       hint = "Swap in model B's predictions.",
+       success = "Right: about 0.58, lower than A's 1.29, so B wins on these data.")
+)
 
 evaluate_lm_slope_exercise <- function(user_code, result, envir, stage) {
   correct_model <- lm(weight_g ~ length_mm, data = fish_clean)
@@ -4224,22 +4607,76 @@ exercise_server(
   starting_code = "rmse_a <- sqrt(mean((actual_values - predicted_model_a)^2))\n",
   evaluate_fn = evaluate_module6_cumulative_exercise
 )
+
+guided_steps_server(input, output, session, "m6_shape_steps", M6_GUIDED_SHAPE)
+guided_steps_server(input, output, session, "m6_lm_steps", M6_GUIDED_LM)
+guided_steps_server(input, output, session, "m6_r2_steps", M6_GUIDED_R2)
+guided_steps_server(input, output, session, "m6_rmse_steps", M6_GUIDED_RMSE)
+guided_steps_server(input, output, session, "m6_train_steps", M6_GUIDED_TRAIN)
+guided_steps_server(input, output, session, "m6_compare_steps", M6_GUIDED_COMPARE)
 ```
 
 ## Module 6: Welcome back
 
-From here on, you'll often be handed a script someone else wrote -- an instructor, a teammate, an AI -- that fits a model and prints results. This module is about **reading** that output: what a model is predicting, whether it's a good fit, and whether one model really beats another. You won't build anything beyond `lm()` itself.
+::: {.lesson-goal}
+**By the end of this module:** I can read a fitted model's output in R, tell how well it fits and how far off its predictions usually are, and decide which of two models will do better on new data, like predicting a fish's weight from its length.
+:::
 
-<details>
-<summary><strong>New to models?</strong> What "a model" means here.</summary>
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
 
-A model is a rule for **predicting one thing from others** -- for example, predicting a fish's weight from its length. A straight-line model says "weight goes up by about the same amount for every extra millimeter." The model learns that amount from data, then uses it to make predictions. Everything in this module is about checking how good those predictions are.
+- `fish_clean` is the fish table from Module 4: one row per fish, with `species`, `length_mm`, `weight_g` and `lake_site`. ([Module 4: Welcome back](#module-4-welcome-back))
+- `data$column` pulls one column out of a data frame as a vector. ([Data structures](#module-3-data-structures))
+- Math on a vector happens to every value at once: `c(1, 2, 3) - c(1, 1, 1)` gives `0 1 2`. ([Vectors](#module-3-vectors))
+- Turning a formula into code means watching the order of operations, and checking the code against a value you already know. ([Turning a formula into code](#module-3-turning-a-formula-into-code))
+- A scatter plot puts one column on each axis and draws a point per row. ([Basic plots with ggplot2](#module-5-basic-plots-with-ggplot2))
+:::
 
-</details>
+From here on, you'll often be handed a script someone else wrote, such as an instructor, a teammate or an AI, that fits a model and prints results. This module is about **reading** that output: what the model predicts, how well it fits, and whether one model really beats another. You won't build anything beyond `lm()` (short for **linear model**), R's function for fitting a straight line.
+
+A **model** is a rule for predicting one thing from others, like a fish's weight from its length. It learns the rule from data, then uses it to make predictions. Two numbers come up again and again for judging those predictions:
+
+- **R-squared** (written R^2^): how much of the variation in the outcome the model accounts for, from 0 to 1.
+- **RMSE**, short for **root mean squared error**: how far off the predictions typically are, in the outcome's own units.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). When you get stuck on an exercise, open **Ask the Tutor** under it.
 
 ## Module 6: Is it a line, or a curve?
 
-Before trusting a straight-line model, look at the data's shape: a model that assumes a straight line will miss in a predictable pattern if the real relationship curves.
+::: {.lesson-goal}
+**Goal:** I can look at a scatter plot and tell whether a straight line fits its shape.
+:::
+
+A straight-line model assumes the outcome goes up (or down) by the same amount for every step in the predictor. If the real pattern curves, the line will miss in a predictable way. So before trusting a straight-line model, look at the data.
+
+### How it works
+
+- **Straight line:** each step along the x-axis moves y by about the **same amount**, all the way across. The points scatter a little, but around a line.
+- **Curve:** the amount y moves per step **changes**. It may rise faster and faster, or rise quickly and then level off.
+- Ignore the small up-and-down scatter. Look at the overall path the points follow, from one end to the other.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** decide whether a straight line fits this plot.
+
+```{r level-demo, echo=FALSE, fig.height=3}
+plot(demo_level_x, demo_level_y, xlab = "x", ylab = "y", pch = 19, col = "gray40")
+```
+
+1. **Look at the left end:** from x = 1 to x = 10, y climbs from about 8 to about 40. That's steep.
+2. **Look at the right end:** from x = 20 to x = 30, y barely moves, staying near 50.
+3. **Compare:** the same 10 steps along x move y a lot at first and hardly at all later. The rise per step changes.
+4. **Decide:** it's a **curve** that levels off. A straight line would be too low in the middle and too high at both ends.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_shape_steps", M6_GUIDED_SHAPE)
+```
+
+### Your turn: line or curve?
 
 ```{r linear-demo, echo=TRUE, fig.height=3}
 plot(demo_linear_x, demo_linear_y, main = "Relationship A", xlab = "x", ylab = "y", pch = 19, col = "steelblue")
@@ -4265,7 +4702,44 @@ quiz_question_ui("curved_shape_quiz", "Look at \"Relationship B\" above. Does it
 
 ## Module 6: Linear regression
 
-`lm()` fits the best straight line through your data. Its first argument is a **formula**: `outcome ~ predictor`, read "outcome, predicted from predictor." The column on the **left** of `~` is what the model predicts. Everything on the **right** is used to predict it: `weight_g ~ length_mm + lake_site` uses two predictors, and `weight_g ~ .` uses every other column. You'll see this same formula in almost every R modeling function, not just `lm()`.
+::: {.lesson-goal}
+**Goal:** I can fit a straight-line model with `lm()`, and read its slope from the output.
+:::
+
+`lm()` fits the best straight line through your data. Once it's fitted, the line can predict the outcome for a value you never measured.
+
+### How it works
+
+- `lm()`'s first argument is a **formula**: `outcome ~ predictor`, read "outcome, predicted from predictor."
+- The column on the **left** of `~` is what the model predicts. Everything on the **right** is used to predict it: `weight_g ~ length_mm + lake_site` uses two predictors, and `weight_g ~ .` uses every other column. Almost every R modeling function uses this same formula.
+- The fitted line has two numbers. The **slope** is how much the outcome changes for each 1-unit step in the predictor. The **intercept** is where the line sits when the predictor is 0.
+- `coef(model)` prints just those two numbers. `summary(model)` prints them with much more detail.
+- To predict: **intercept + slope × the predictor's value**.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** `stream_days` has a week of rainfall (`rain_mm`) and the stream's flow the next day (`flow_cfs`, in cubic feet per second). How much does flow rise per millimeter of rain, and what flow should 12 mm of rain bring?
+
+1. **Write the formula:** flow is predicted, so it goes on the left: `flow_cfs ~ rain_mm`.
+2. **Fit and print the numbers:**
+
+```{r lm-worked, echo=TRUE}
+coef(lm(flow_cfs ~ rain_mm, data = stream_days))
+```
+
+3. **Read the slope:** the number under `rain_mm`, about **1.46**. Each extra millimeter of rain goes with about 1.46 more cubic feet per second of flow.
+4. **Read the intercept:** about **12.0**, the flow the line expects on a day with no rain.
+5. **Predict 12 mm:** 12.0 + 1.46 × 12 = about **29.6** cubic feet per second.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_lm_steps", M6_GUIDED_LM)
+```
+
+### Your turn: read the printout
 
 ```{r, echo=FALSE}
 quiz_question_ui("lm_formula_quiz", "In lm(weight_g ~ length_mm + lake_site, data = fish_clean), which column is the model trying to predict?", c(
@@ -4276,7 +4750,7 @@ quiz_question_ui("lm_formula_quiz", "In lm(weight_g ~ length_mm + lake_site, dat
 ))
 ```
 
-`summary()` shows what the model found:
+Here is a straight line fitted to the fish, with the full `summary()` printout:
 
 ```{r lm-demo, echo=TRUE}
 model <- lm(weight_g ~ length_mm, data = fish_clean)
@@ -4286,7 +4760,7 @@ summary(model)
 The pieces that matter most:
 
 - Under **Coefficients**, the **Estimate** in the `length_mm` row is the **slope**: how much `weight_g` typically changes for each extra 1 mm of length.
-- The `(Intercept)` Estimate is where the line would cross at `length_mm = 0` -- part of the equation, but not meaningful on its own here (no fish is 0 mm long).
+- The `(Intercept)` Estimate is where the line would cross at `length_mm = 0`. It's part of the equation, but not meaningful on its own here (no fish is 0 mm long).
 - **Multiple R-squared** is the share of the variation in weight that the line accounts for (next topic).
 
 ```{r, echo=FALSE}
@@ -4297,9 +4771,7 @@ quiz_question_ui("lm_output_quiz", "In the printout above, which number tells yo
 ))
 ```
 
-### Practice: fix the model
-
-This is supposed to answer "how many extra grams of weight go with each extra millimeter of length?" -- but it prints `NA`. Fix it.
+This code is supposed to answer "how many extra grams of weight go with each extra millimeter of length?" It prints `NA`. Fix it.
 
 ```{r, echo=FALSE}
 exercise_ui("lm_slope_exercise", "model <- lm(length_mm ~ weight_g, data = fish_clean)\ncoef(model)[\"length_mm\"]")
@@ -4323,15 +4795,51 @@ accordion(
 
 ## Module 6: R-squared -- how much does this explain?
 
-**R-squared (R^2^)**, between 0 and 1, is how much of the up-and-down variation in the outcome a model accounts for:
+::: {.lesson-goal}
+**Goal:** I can read R-squared as the share of the variation a model explains, and know what it can't tell me.
+:::
+
+**R-squared (R^2^)** runs from 0 to 1. It's the share of the up-and-down variation in the outcome that a model accounts for. Closer to 1 means the points sit closer to the model's predictions.
+
+### How it works
 
 $$
 R^2 = 1 - \frac{\sum_{i=1}^{n}(\text{actual}_i - \text{predicted}_i)^2}{\sum_{i=1}^{n}(\text{actual}_i - \overline{\text{actual}})^2}
 $$
 
-The bottom of the fraction is how much the actual values vary around their average; the top is how much of that the model still misses. One minus "fraction missed" is "fraction explained."
+- **Bottom of the fraction:** how much the actual values vary around their average. Square each value's distance from the average, then add them up.
+- **Top of the fraction:** how much of that the model still misses. Square each miss (actual minus predicted), then add them up.
+- **One minus "fraction missed" is "fraction explained."**
+- R^2^ doesn't tell you whether the model is the right **shape**. A straight line through curved data can still score high. Always look at the plot too.
 
-Closer to 1 is generally better -- but R^2^ doesn't tell you whether the model is the right *shape*. That's why you look at the plot as well as the number.
+```{r r2-picture, echo=FALSE, fig.height=3}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+plot(demo_r2_x, demo_r2_tight, main = "R-squared about 0.98", xlab = "x", ylab = "y", pch = 19, col = "steelblue")
+abline(lm(demo_r2_tight ~ demo_r2_x), col = "gray30")
+plot(demo_r2_x, demo_r2_loose, main = "R-squared about 0.74", xlab = "x", ylab = "y", pch = 19, col = "steelblue")
+abline(lm(demo_r2_loose ~ demo_r2_x), col = "gray30")
+```
+
+Both plots have the same underlying line. On the left the points hug it; on the right they scatter widely around it, so the line explains less.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** four actual values are 2, 4, 6 and 8. A model predicted 3, 4, 5 and 8. What's R^2^?
+
+1. **Average of the actual values:** (2 + 4 + 6 + 8) / 4 = 5.
+2. **How much they vary (bottom):** (2 - 5)² + (4 - 5)² + (6 - 5)² + (8 - 5)² = 9 + 1 + 1 + 9 = **20**.
+3. **What the model misses (top):** the misses are -1, 0, 1 and 0, so 1 + 0 + 1 + 0 = **2**.
+4. **R^2^ = 1 - 2 / 20 = 0.9.** The model accounts for 90% of the variation.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_r2_steps", M6_GUIDED_R2)
+```
+
+### Your turn: a high R-squared
 
 ```{r, echo=FALSE}
 quiz_question_ui("r_squared_quiz", "A straight-line model fit to clearly curved data has an R-squared of 0.91. What should you conclude?", c(
@@ -4344,17 +4852,55 @@ quiz_question_ui("r_squared_quiz", "A straight-line model fit to clearly curved 
 
 ## Module 6: RMSE -- how far off are the guesses?
 
-**RMSE (root mean squared error)** answers a concrete question: how far off are the predictions, typically?
+::: {.lesson-goal}
+**Goal:** I can calculate RMSE by hand and in R, and say what it means in the outcome's units.
+:::
+
+**RMSE (root mean squared error)** answers a concrete question: how far off are the predictions, typically? An RMSE of 12 grams means predictions are usually off by around 12 grams. Lower is better.
+
+### How it works
 
 $$
 \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(\text{actual}_i - \text{predicted}_i)^2}
 $$
 
-In words: subtract to get each miss, **square** each miss (so misses above and below both count, and big ones count extra), average those, then take the square root to get back to the original units. An RMSE of 12 grams means predictions are typically off by around 12 grams. Lower is better.
+Read the name backward, and it tells you the steps:
 
-### Practice: check the AI's RMSE
+1. **Error:** subtract to get each miss, actual minus predicted.
+2. **Squared:** square each miss, so misses above and below both count, and big ones count extra.
+3. **Mean:** average the squared misses.
+4. **Root:** take the square root, which brings the answer back to the outcome's own units.
 
-An AI wrote this line to compute RMSE for a model's weight predictions. It runs and reports **0** -- a perfect model. Look at the two vectors (`actual_weights` is 45, 62, 58, 71, 39; `predicted_weights` is 50, 55, 60, 68, 42). Is that believable? Find and fix the bug.
+In R, with the actual and predicted values in two vectors: `sqrt(mean((actual - predicted)^2))`. The squaring goes **inside** `mean()`.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** a model predicted three lakes' water temperatures as 12, 13 and 9 °C. They were really 10, 14 and 9 °C. What's the RMSE?
+
+1. **Error:** 10 - 12 = -2, 14 - 13 = 1, 9 - 9 = 0.
+2. **Squared:** 4, 1, 0.
+3. **Mean:** (4 + 1 + 0) / 3 = 1.67.
+4. **Root:** the square root of 1.67 is about **1.29 °C**. The predictions are typically off by about 1.3 degrees.
+
+The same thing in R:
+
+```{r rmse-worked, echo=TRUE}
+actual <- c(10, 14, 9)
+predicted <- c(12, 13, 9)
+sqrt(mean((actual - predicted)^2))
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_rmse_steps", M6_GUIDED_RMSE)
+```
+
+### Your turn: check the AI's RMSE
+
+An AI wrote this line to compute RMSE for a model's weight predictions. It runs and reports **0**, a perfect model. Look at the two vectors (`actual_weights` is 45, 62, 58, 71, 39; `predicted_weights` is 50, 55, 60, 68, 42). Is that believable? Find and fix the bug.
 
 ```{r, echo=FALSE}
 exercise_ui("rmse_exercise", "sqrt(mean(actual_weights - predicted_weights)^2)")
@@ -4378,7 +4924,36 @@ accordion(
 
 ## Module 6: Training data vs. new data
 
-A model learns from **training data**. What you actually care about is how it does on **new data** it hasn't seen -- so scripts usually hold some data back as a **test set** and report the error there. A model can look excellent on its training data simply by memorizing it, then do badly on anything new. A big gap between training error and test error is the warning sign.
+::: {.lesson-goal}
+**Goal:** I can explain why a model has to be tested on data it didn't learn from.
+:::
+
+A model learns from **training data**. What you actually care about is how it does on **new data** it hasn't seen. A model can look excellent on its training data just by memorizing it, then do badly on anything new.
+
+### How it works
+
+- Before fitting, scripts usually hold some of the data back as a **test set**, often about 20%. The model learns from the rest (the **training set**) and never sees the test set.
+- The error on the **test set** is the honest estimate of how the model will do on new data. That's the number to report.
+- A **big gap** between training error and test error is the warning sign that the model memorized its training data. A small gap is normal.
+
+### Watch it done
+
+::: {.worked-example}
+**Situation:** a model predicts stream depth. On the 20 streams it was trained on, its RMSE is 0.5 cm. On 5 new streams it never saw, its RMSE is 9 cm.
+
+1. **Which number is honest?** The 9 cm. The new streams are what future streams will be like.
+2. **Is there a gap?** Yes, a big one: 0.5 cm vs. 9 cm.
+3. **What does it mean?** The model memorized the training streams instead of learning a pattern that carries over.
+4. **Conclusion:** expect predictions on a new stream to be off by around 9 cm, not 0.5 cm.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_train_steps", M6_GUIDED_TRAIN)
+```
+
+### Your turn: pick a model
 
 ```{r, echo=FALSE}
 quiz_question_ui("train_test_quiz", "Model A: RMSE of 5 g on the fish it was trained on, 60 g on new fish. Model B: 25 g on its training fish, 28 g on new fish. Which would you use to predict the weight of new fish?", c(
@@ -4391,7 +4966,42 @@ quiz_question_ui("train_test_quiz", "Model A: RMSE of 5 g on the fish it was tra
 
 ## Module 6: Comparing two models
 
-To compare two models, use the **same test data** and the **same outcome**: lower RMSE wins, higher R^2^ wins. And RMSE only compares within the same units -- an RMSE in kilograms and one in grams aren't on the same scale.
+::: {.lesson-goal}
+**Goal:** I can decide which of two models predicts better, comparing them fairly.
+:::
+
+When two models predict the same thing, the comparison is only fair if they're measured the same way.
+
+### How it works
+
+- Test both models on the **same new data**, predicting the **same outcome**.
+- Then **lower RMSE wins**, and **higher R^2^ wins**.
+- RMSE is in the outcome's units, so only compare RMSEs in the same units. An RMSE in kilograms and one in grams aren't on the same scale.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** two models predict the length (in cm) of the same three fish, which are really 14, 16 and 18 cm. Model 1 predicted 15, 17 and 16. Model 2 predicted 14, 15 and 18. Which is better?
+
+1. **Same fish, same units?** Yes: the same three fish, both in cm. The comparison is fair.
+2. **Model 1's RMSE:** misses -1, -1, 2, so squared 1, 1, 4; mean 2; root about **1.41 cm**.
+3. **Model 2's RMSE:** misses 0, 1, 0, so squared 0, 1, 0; mean 0.33; root about **0.58 cm**.
+4. **Decide:** Model 2 has the lower RMSE, so it predicts better on these fish.
+
+```{r compare-worked, echo=TRUE}
+actual <- c(14, 16, 18)
+sqrt(mean((actual - c(15, 17, 16))^2))
+sqrt(mean((actual - c(14, 15, 18))^2))
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m6_compare_steps", M6_GUIDED_COMPARE)
+```
+
+### Your turn: which model wins?
 
 ```{r, echo=FALSE}
 quiz_question_ui("rmse_units_quiz", "Why can't you directly compare an RMSE of 0.03 (predicting weight in kilograms) to an RMSE of 30 (predicting weight in grams) and conclude the first model is far better?", c(
@@ -4401,9 +5011,7 @@ quiz_question_ui("rmse_units_quiz", "Why can't you directly compare an RMSE of 0
 ))
 ```
 
-### Practice: which model wins?
-
-`actual_values` holds the real weights for five fish; `predicted_model_a` and `predicted_model_b` are two models' predictions for those same fish. `rmse_a` is done for you. Compute `rmse_b` the same way, then set `better_model` to `"A"` or `"B"` -- whichever has the lower error.
+`actual_values` holds the real weights for five fish; `predicted_model_a` and `predicted_model_b` are two models' predictions for those same fish. `rmse_a` is done for you. Compute `rmse_b` the same way, then set `better_model` to `"A"` or `"B"`, whichever has the lower error.
 
 ```{r, echo=FALSE}
 exercise_ui("module6_cumulative_exercise", "rmse_a <- sqrt(mean((actual_values - predicted_model_a)^2))\n")
@@ -4427,11 +5035,26 @@ accordion(
 
 ## Module 6: Wrapping up
 
+::: {.lesson-goal}
+**Module goal:** I can read a fitted model's output in R, tell how well it fits and how far off its predictions usually are, and decide which of two models will do better on new data, like predicting a fish's weight from its length.
+
+**Check yourself.** Can you:
+
+- look at a scatter plot and tell whether a straight line fits its shape?
+- fit a straight-line model with `lm()`, and read its slope from the output?
+- read R-squared as the share of the variation a model explains, and know what it can't tell you?
+- calculate RMSE by hand and in R, and say what it means in the outcome's units?
+- explain why a model has to be tested on data it didn't learn from?
+- decide which of two models predicts better, comparing them fairly?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps.
+:::
+
 **If you remember only a few things from this module:**
 
 - In `outcome ~ predictors`, the left side is what's predicted. Read the formula first, and you know what a model is for.
-- Look at the shape of the data, not just R^2^ -- a high R^2^ can hide the wrong shape.
-- RMSE is in the units of the outcome, and lower is better -- but only error on **new** data tells you how a model will really do.
+- Look at the shape of the data, not just R^2^. A high R^2^ can hide the wrong shape.
+- RMSE is in the units of the outcome, and lower is better. But only error on **new** data tells you how a model will really do.
 - Model code that runs is not proof it's right. A "perfect" result is a reason to check, not celebrate.
 
 That's exactly what the capstone preview asks of you: a real script fits two models to real fish data and reports their error on held-out fish, and your job is to read that output and decide what it's telling you.

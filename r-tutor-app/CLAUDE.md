@@ -1331,7 +1331,7 @@ future module:
      `<style>` block at the top of Module 8): the same calculation with different numbers,
      so students see every step before doing it. Keep the numbers different from the
      exercise's answers if you edit one. (The style now lives in `lesson_styles_ui()`.)
-   - **Lesson template (2026-12-03; Modules 4 and 10 done, not committed or deployed).** Content is being reworked so every topic
+   - **Lesson template (2026-12-03; Modules 1-6 and 10 done; not deployed).** Content is being reworked so every topic
      builds toward a stated "I can" goal, following gradual release (I do / we do / you do),
      Clark & Mayer's e-learning principles, and *Teaching Tech Together*. Audience reminder:
      environmental science students at mixed levels, some who have never opened RStudio, so
@@ -1362,17 +1362,22 @@ future module:
      - Every module's first topic briefly restates the topic pattern (How it works / Watch
        it done / Try it together / Your turn), since each module is embedded on its own
        Canvas page and students may never see Module 1's welcome.
-     Done so far: Modules 1, 2, 3, 4 and 10 (recaps included). Steps live in
-     `M1_GUIDED_*`/`M2_GUIDED_*`/`M3_GUIDED_*`/`M4_GUIDED_*` (each module's setup chunk) and
+     Done so far: Modules 1-6 and 10 (recaps included). Steps live in
+     `M1_GUIDED_*` ... `M6_GUIDED_*` (each module's setup chunk) and
      `ML_GUIDED$*` (R/ml_modules.R). Module 4's worked examples ask different questions of
      the fish data than the exercises do, and its rename example uses `stream_raw`, a
      separate messy table. Module 10's climbing-car interactive became its "try it
      together" part. Module 1's install topic has no worked example or guided steps (the
      install steps are themselves the walk-through); its panes topic uses a `.pane-grid`
      picture. Module 3 adds the `creeks` and `lakes` tables (globalenv) for its data-frame
-     topic. Two quiz questions got clearer wording (same ids and choices): `help_quiz` now
-     shows the Usage line in the question, and `warning_quiz` defines NA. Remaining: 5, 6,
-     8, 9, 11-15. Module goals, all approved by the app owner (2026-12-03); use them
+     topic. Module 6 adds `stream_days` and `saplings` (globalenv) for its linear-regression
+     worked example and guided steps, plus render-only demo data (`demo_level_*`, `demo_r2_*`)
+     for the "levels off" curve and the tight-vs-loose R-squared picture. Module 6 spells out
+     RMSE and R-squared in its Welcome, before the "RMSE -- how far off..." topic title (kept
+     as is: renaming a topic changes its anchor and dashboard topic id). Some quiz questions
+     got clearer wording (same ids and choices): `help_quiz` now shows the Usage line in the
+     question, `warning_quiz` defines NA, `ggplot_warning_quiz` names the warning, and
+     `markdown_quiz`'s feedback says what Knit produces. Remaining: 8, 9, 11-15. Module goals, all approved by the app owner (2026-12-03); use them
      word for word in each module's first and last goal boxes:
      - M1: "I can install R and RStudio, find my way around RStudio's panes, run a first line
        of code, and tell which folder R reads my files from."
