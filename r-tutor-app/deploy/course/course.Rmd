@@ -243,7 +243,15 @@ bs5_theme_dependencies()
 ```{r, echo=FALSE}
 tagList(
   activity_tracker_ui(),
-  gating_ui(exempt_topic_prefixes = "section-module-7")
+  gating_ui(exempt_topic_prefixes = "section-module-7"),
+  module_sidebar_ui(c(
+    "1" = "Introduction", "2" = "Basic code", "3" = "Data", "4" = "Cleaning up data",
+    "5" = "Plots and working habits", "6" = "Interpreting model output", "7" = "Extra practice",
+    "8" = "Models that weigh and add", "9" = "Models that ask yes/no questions",
+    "10" = "Neural networks: how they learn", "11" = "Neural networks for images",
+    "12" = "Neural networks for sequences", "13" = "Data as points in space",
+    "14" = "Training and validation", "15" = "Evaluating a classifier"
+  ))
 )
 ```
 
@@ -3472,6 +3480,11 @@ sketch_exercise_server(input, output, session, "ml_logistic", "module8_logistic_
 
 ## Module 8: Welcome to machine learning
 
+<style>
+.worked-example { border-left: 4px solid #2166ac; background: #f3f7fb; padding: 10px 16px 4px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
+.worked-example table { background: white; }
+</style>
+
 This module starts the machine learning part of the course. **Machine learning** means learning a rule from examples instead of writing the rule by hand. You've already done it: `lm()` in Module 6 learned a slope from fish data.
 
 Two running examples come up again and again:
@@ -3510,6 +3523,23 @@ ml_show(ml_viz_line_parts(), 7)
 ```
 
 For each point, the **miss** (also called the *residual*) is how far the real value is from the line: real y minus predicted y. Some misses are positive and some negative, so `lm()` squares each one and adds them up. **`lm()` picks the line with the smallest total of squared misses.** That's all. (It's called *least squares*.)
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Three points: (1, 2), (2, 5) and (3, 4). Try the line **prediction = 1 + 1.2 × x**.
+
+| x | y | prediction | miss (y - prediction) | miss squared |
+|---|---|---|---|---|
+| 1 | 2 | 1 + 1.2 × 1 = 2.2 | 2 - 2.2 = -0.2 | 0.04 |
+| 2 | 5 | 1 + 1.2 × 2 = 3.4 | 5 - 3.4 = 1.6 | 2.56 |
+| 3 | 4 | 1 + 1.2 × 3 = 4.6 | 4 - 4.6 = -0.6 | 0.36 |
+| | | | **total** | **2.96** |
+
+The point at x = 2 sits 1.6 **above** the line and makes most of the total. Raising the line a little near x = 2 would shrink that square more than it grows the others.
+
+In the exercise, the two spots you click set the line, and its equation appears under the plot. Use those two numbers for every prediction. A good first try goes through the middle of the points, with about as many points above the line as below it.
+:::
 
 ### Practice: beat lm() by hand
 
@@ -3558,6 +3588,24 @@ For a yes/no outcome (kudzu or not), **logistic regression** works the same way 
 | probability | 0.05 | 0.12 | 0.27 | 0.50 | 0.73 | 0.88 | 0.95 |
 
 A score of 0 is exactly on the fence: probability 0.5. Positive scores lean kudzu, negative scores lean not kudzu.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+A different model: **score = -3 + 1 × band 1 + 2 × band 2**.
+
+| band 1 | band 2 | score | probability (lookup table) | model says kudzu? |
+|---|---|---|---|---|
+| 1 | 2 | -3 + 1 + 4 = 2 | 0.88 | 1 (above 0.5) |
+| 2 | 0 | -3 + 2 + 0 = -1 | 0.27 | 0 |
+
+The probability is above 0.5 exactly when the score is above 0, so the **decision boundary** is every point with a score of exactly 0. To find two points on it, pick a band 1 value and solve for band 2:
+
+- band 1 = 1: -3 + 1 + 2 × band 2 = 0, so band 2 = 1. Point (1, 1).
+- band 1 = 3: -3 + 3 + 2 × band 2 = 0, so band 2 = 0. Point (3, 0).
+
+Clicking those two points would draw this model's boundary. Your model has different weights, so its boundary is somewhere else.
+:::
 
 ### Practice: score pixels and draw the boundary
 
@@ -3730,6 +3778,23 @@ How does it choose a split? It tries every possible question -- every column, ev
 
 The pixels below show kudzu's signature: green in summer, bare in winter (the leaves die back).
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Eight pixels, split with an up-and-down line at summer greenness 0.5:
+
+| side | kudzu | not kudzu | the side predicts | mistakes on this side |
+|---|---|---|---|---|
+| left of the line | 0 | 3 | not kudzu | 0 |
+| right of the line | 4 | 1 | kudzu | 1 |
+
+Each side predicts whichever class it has more of, so the mistakes on a side are the **smaller** of its two counts. Total: 0 + 1 = **1 mistake**.
+
+For a second split: look only inside the side that still has a mistake. Say that one not-kudzu pixel on the right is the only one with winter greenness above 0.6. Then a side-to-side line at winter 0.6, drawn only on the right side, separates it from the 4 kudzu, leaving **0 mistakes**.
+
+In the exercise, try both directions and several positions. Count carefully for every one you try.
+:::
+
 ### Practice: find the best first split
 
 Choose a direction for your split line, click to place it, then count each side. Your goal is the split with the fewest mistakes.
@@ -3769,6 +3834,28 @@ A single tree is **unstable**: change a few training rows and you may get a very
 - At each split, each tree only considers a random handful of the columns.
 
 The rows a tree didn't train on are its **out-of-bag** rows. Grade each row using only the trees that never saw it, and you get an honest error estimate for free.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+**Tracing.** Pixel R has summer greenness 0.40 and winter greenness 0.20. Start at the top of each tree and answer each question with R's numbers:
+
+- Tree 1: Summer > 0.6? **No**, so R lands in the *Not kudzu* leaf. Vote 0.
+- Tree 2: Winter < 0.5? **Yes**. Summer > 0.5? **No**, so *Not kudzu*. Vote 0.
+- Tree 3: Summer > 0.8? **No**. Winter < 0.3? **Yes**, so *Kudzu*. Vote 1.
+
+Two votes to one: the forest says **not kudzu** (0).
+
+**Out-of-bag check.** For each training row, cross out the trees that trained on it, and let only the rest vote:
+
+| row | really kudzu? | tree 1 | tree 2 | tree 3 | out-of-bag vote | right? |
+|---|---|---|---|---|---|---|
+| E | 1 | (trained on it) | 1 | 1 | 1 | 1 |
+| F | 0 | 1 | (trained on it) | 1 | 1 | 0 |
+| G | 0 | (trained on it) | 0 | (trained on it) | 0 | 1 |
+
+Row G has only one tree left to vote, so that tree decides. One row of three is wrong, so the **out-of-bag error** is 1 / 3 = 0.33.
+:::
 
 ### Practice: trace a pixel and check the vote
 
@@ -3948,6 +4035,26 @@ ml_show(ml_viz_relu(), 6)
 
 Pushing inputs through the layers to get an output is the **forward pass**. Here's one neuron with made-up numbers: inputs 3 and 2, weights 1 and -2. Weighted sum: 3 × 1 + 2 × (-2) = -1. After ReLU: 0.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+A smaller network: inputs **I1 = 1** and **I2 = 3**, two hidden neurons, one output.
+
+To get a hidden neuron's weighted sum, find the arrows going **into** it. Multiply each arrow's input by the arrow's weight, then add.
+
+| neuron | weights into it | weighted sum | after ReLU |
+|---|---|---|---|
+| H1 | 2 from I1, -1 from I2 | 1 × 2 + 3 × (-1) = -1 | 0 |
+| H2 | 1 from I1, 1 from I2 | 1 × 1 + 3 × 1 = 4 | 4 |
+
+The output does the same thing with the hidden values. Here, the weights into the output are 3 (from H1) and 0.5 (from H2):
+
+- With ReLU: 0 × 3 + 4 × 0.5 = **2**
+- Without ReLU (use the weighted sums): -1 × 3 + 4 × 0.5 = **-1**
+
+ReLU switched off **H1**, the neuron whose sum was negative.
+:::
+
 ### Practice: push numbers through a network
 
 This network has 2 inputs, 3 hidden neurons and 1 output. The weight on each arrow multiplies the value flowing along it. Fill in the tables, then click the hidden node(s) that ReLU switches off.
@@ -3973,6 +4080,21 @@ To know which way to adjust a weight, training uses the **slope** of the loss: i
 **new weight = weight - step size × slope**
 
 That's **gradient descent**. The step size (also called the *learning rate*) is a setting you choose.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+A different bowl: loss = **(weight - 5)²**, with its bottom at 5. Its slope is **2 × (weight - 5)**. Start at weight 1, with a step size of 0.1.
+
+| step | weight now | slope = 2 × (weight - 5) | change = 0.1 × slope | new weight = weight - change |
+|---|---|---|---|---|
+| 1 | 1 | 2 × (1 - 5) = -8 | 0.1 × -8 = -0.8 | 1 - (-0.8) = 1.8 |
+| 2 | 1.8 | 2 × (1.8 - 5) = -6.4 | -0.64 | 1.8 - (-0.64) = 2.44 |
+
+Watch the signs. Left of the bottom the slope is negative, and subtracting a negative change moves the weight **up**, toward the bottom. Each step is smaller than the last, because the slope gets flatter near the bottom.
+
+Each step's "weight now" is the previous step's new weight.
+:::
 
 ### Practice: take the steps yourself
 
@@ -4163,6 +4285,20 @@ A **sepia** filter gives a photo an old brownish look. Each pixel's new color is
 
 Then round to a whole number, and anything above 255 is **capped** at 255. For example, a gray pixel (100, 100, 100) gets new R = 39.3 + 76.9 + 18.9 = 135.1, so 135.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+A blue-ish pixel, (R, G, B) = (50, 100, 200):
+
+- new R = 0.393 × 50 + 0.769 × 100 + 0.189 × 200 = 19.65 + 76.9 + 37.8 = 134.35, so **134**
+- new G = 0.349 × 50 + 0.686 × 100 + 0.168 × 200 = 17.45 + 68.6 + 33.6 = 119.65, so **120**
+- new B = 0.272 × 50 + 0.534 × 100 + 0.131 × 200 = 13.6 + 53.4 + 26.2 = 93.2, so **93**
+
+A pale pixel, (250, 240, 230): new R = 98.25 + 184.56 + 43.47 = 326.28, which is over 255, so it's **capped at 255**. Its new G (290.53) is capped too, but its new B is 226.29, so **226**.
+
+**Which pixels cap?** The new-R weights add up to 0.393 + 0.769 + 0.189 = 1.351. So a gray pixel (v, v, v) gets new R = 1.351 × v, which goes over 255 once v is above about 189. For colored pixels, green counts most. When it's close, work it out.
+:::
+
 ### Practice: turn the picture sepia
 
 Work out the new color for three pixels by hand -- they'll appear in the "Your sepia" picture. Then, on the original picture, click every pixel whose new **red** value would go over 255 and get capped. (You can work these out, or reason about which colors are bright enough.)
@@ -4189,6 +4325,20 @@ You were *given* the sepia weights. A neural network has to **learn** its weight
 head(ML_SEPIA_PAIRS)
 ```
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+With more than one predictor, an `lm()` formula lists them all after `~`, joined with `+`. Here, `weight` is exactly 2 × `length` + 3 × `girth`, and `lm()` finds those two numbers from the data alone:
+
+```{r, echo=TRUE}
+toy <- data.frame(length = c(10, 12, 15, 18, 20, 25), girth = c(4, 6, 5, 8, 7, 9))
+toy$weight <- 2 * toy$length + 3 * toy$girth
+round(coef(lm(weight ~ length + girth, data = toy)), 3)
+```
+
+You get one coefficient per predictor, plus the intercept (about 0 here, since nothing was added on top).
+:::
+
 ### Practice: recover the weights
 
 Replace `FIXME` with a formula that predicts `new_R` from `R`, `G` and `B`. If you get it right, the coefficients will be the first row of the recipe.
@@ -4212,6 +4362,28 @@ The sepia recipe looks at **one pixel at a time**. To find edges, textures or sh
 A **convolution** slides a small window of weights (say 3 × 3) across the image. At each position, it multiplies each of the 9 pixels under the window by the weight in the same position, and adds all 9 up. That sum is one pixel of the output.
 
 The window below has -1s on the left and 1s on the right: it gives a big number where pixels get brighter from left to right. For example, output row 1, column 1 uses the image's top-left 3 × 3 patch. Its rows give (-10 + 10) + (-10 + 10) + (-10 + 90) = 80.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+**Finding the patch.** Output row r, column c uses the 3 × 3 patch of the image whose **top-left corner** is image row r, column c. So output row 2, column 3 uses image rows 2-4 and columns 3-5.
+
+**A different 3 × 3 patch:**
+
+```
+20  20  80
+20  80  80
+80  80  80
+```
+
+Multiply each number by the window weight in the same spot (-1 on the left, 0 in the middle, 1 on the right), then add all nine:
+
+- row 1: -20 + 0 + 80 = 60
+- row 2: -20 + 0 + 80 = 60
+- row 3: -80 + 0 + 80 = 0
+
+Total: **120**. With this window there's a shortcut: the output is the right column's sum minus the left column's sum, (80 + 80 + 80) - (20 + 20 + 80) = 120.
+:::
 
 ### Practice: slide the window
 
@@ -4367,6 +4539,22 @@ At a stream gauge, **order matters**: rain takes time to reach the stream, so to
 
 Picture the watershed as a leaky bucket. Each step, some of the stored water flows out, the rest is kept, and some of the new rain gets in.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+The same bucket (keep half, let half the rain in), with rain of 10, 0 and 4:
+
+| step | rain | storage before | water in = 0.5 × rain | kept = 0.5 × before | flow out = 0.5 × before | storage after = kept + in |
+|---|---|---|---|---|---|---|
+| 1 | 10 | 0 | 5 | 0 | 0 | 5 |
+| 2 | 0 | 5 | 0 | 2.5 | 2.5 | 2.5 |
+| 3 | 4 | 2.5 | 2 | 1.25 | 1.25 | 3.25 |
+
+Each step's "storage before" is the previous step's "storage after".
+
+Notice step 1: it rained, but **nothing flowed out**. Flow out comes from the storage *before* the step, so new water leaves one step later, and then trickles out over the steps after that.
+:::
+
 ### Practice: run the bucket
 
 First **predict**: sketch the flow you expect at each time step (click above a step, at least 4 of them) and lock it in. Then fill in the table, one step at a time.
@@ -4408,6 +4596,24 @@ ml_module_chat(12, "b")
 ## Module 12: Attention and transformers
 
 An LSTM passes memory along one step at a time, so information from long ago fades. **Attention** takes a different approach: to predict today, look back at **every** earlier step, score how relevant each one is, and take a weighted average.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Three earlier days, with scores 3, 1 and 1 and flows 6, 2 and 10.
+
+| day | score | flow | weight = score / total |
+|---|---|---|---|
+| 1 day ago | 3 | 6 | 3 / 5 = 0.6 |
+| 2 days ago | 1 | 2 | 1 / 5 = 0.2 |
+| 3 days ago | 1 | 10 | 1 / 5 = 0.2 |
+
+The total score is 3 + 1 + 1 = 5, and the weights add up to 1.
+
+Weighted average flow = 0.6 × 6 + 0.2 × 2 + 0.2 × 10 = 3.6 + 0.4 + 2 = **6.0**.
+
+To draw a weight, click above its day at the height of the weight. For 1 day ago, that's 0.6.
+:::
 
 ### Practice: compute attention by hand
 
@@ -4545,6 +4751,20 @@ distance = √( (A₁ - A₂)² + (B₁ - B₂)² )
 
 For example, from (1, 1) to (4, 5): √(3² + 4²) = √25 = 5. With 64 numbers, it's the same formula with 64 squared differences.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+From (1.5, 2) to (3.1, 0.8):
+
+- difference in A: 3.1 - 1.5 = 1.6, squared 2.56
+- difference in B: 0.8 - 2 = -1.2, squared 1.44 (squaring removes the minus sign)
+- add: 2.56 + 1.44 = 4, then take the square root: **2**
+
+From (2, 2) to (2.5, 3): 0.25 + 1 = 1.25, and √1.25 = 1.118, so **1.12**.
+
+**Voting.** If a new point's 3 nearest neighbors are labeled forest, field and forest, it's labeled **forest**. When two points look about equally close on the plot, compute both distances.
+:::
+
 ### Practice: nearest neighbors
 
 The simplest classifier: label a new pixel with the label most of its **nearest neighbors** have. Here's a 2-number version. Compute four distances, click the new pixel's 3 nearest neighbors, then choose its label.
@@ -4617,6 +4837,15 @@ ml_module_chat(13, "c")
 ## Module 13: Change over time
 
 Embeddings exist for every year. If a place changes -- kudzu moves in, a forest is cut -- its embedding moves. So "did this place change between 2017 and 2025?" becomes "how far did its point move?"
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Use the same distance formula, between a pixel's 2017 and 2025 positions.
+
+- A pixel went from (2.0, 1.0) to (2.6, 1.8): 0.6² + 0.8² = 0.36 + 0.64 = 1, √1 = **1.00**. Not more than 1.5, so **not changed**.
+- A pixel went from (1.0, 1.0) to (2.2, 2.6): 1.2² + 1.6² = 1.44 + 2.56 = 4, √4 = **2.00**. More than 1.5, so **changed**.
+:::
 
 ### Practice: map what changed
 
@@ -4731,6 +4960,21 @@ sketch_exercise_server(input, output, session, "ml_blocks", "module14_spatial_bl
 
 Every model in Modules 8-13 can be made more complex: more predictors, deeper trees, more layers. More complexity always fits the training data better. But past some point, the model starts fitting the training data's **noise**, and does worse on new data. That's **overfitting**. Too simple is **underfitting**. Finding the balance is the *bias-variance trade-off*.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Two models from a different problem:
+
+| model | training error | test error | gap = test - training |
+|---|---|---|---|
+| simpler | 5 | 6 | 1 |
+| more complex | 2 | 7 | 5 |
+
+The complex model looks better on the training data, but it's worse on new data, and its gap is much bigger. The model to choose is the one with the **lowest test error**, not the lowest training error.
+
+**For your sketch:** think about whether error on new data can keep falling forever as the model gets more complex, the way training error does.
+:::
+
 ### Practice: predict the test curve
 
 The plot shows a model's training error as it gets more complex. First **predict**: sketch what you think its error on **new** data looks like, and lock it in. Then compare with the real test error.
@@ -4802,6 +5046,14 @@ Pixels a few meters apart look almost the same. With a **random** split, every t
 ```{r, echo=FALSE, fig.width=8, fig.height=3.8}
 ml_show(ml_viz_splits())
 ```
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+**Picking test pixels.** A test pixel is only honest if no training pixel is close to it. Moving one pixel of a tight group into the test set doesn't work, because its neighbors are still in training. Look at where the groups are before you click.
+
+**Averaging folds.** Fold scores of 0.90, 0.85 and 0.80 have a mean of (0.90 + 0.85 + 0.80) / 3 = 2.55 / 3 = **0.85**. If a random split's mean were 0.95, the gap would be 0.95 - 0.85 = **0.10**.
+:::
 
 ### Practice: build an honest test set
 
@@ -4945,6 +5197,25 @@ Two measures focus on kudzu:
 
 Most classifiers output a **score**, and you choose a **cutoff**: flag everything at or above it. Moving the cutoff trades precision against recall.
 
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+Six sites. Four are really kudzu, with scores 0.9, 0.6, 0.4 and 0.35. Two aren't, with scores 0.7 and 0.2. With a cutoff of **0.5**, every site scoring 0.5 or more is flagged:
+
+- **TP** (kudzu, flagged): 0.9 and 0.6, so 2
+- **FP** (not kudzu, flagged): 0.7, so 1
+- **FN** (kudzu, missed): 0.4 and 0.35, so 2
+- **TN** (not kudzu, not flagged): 0.2, so 1
+
+The four counts always add up to the number of sites.
+
+- Accuracy = (TP + TN) / 6 = 3 / 6 = **0.50**
+- Precision = TP / (TP + FP) = 2 / 3 = **0.67**
+- Recall = TP / (TP + FN) = 2 / 4 = **0.50**
+
+Lowering the cutoff to 0.3 would catch all 4 kudzu (recall 1), and would still flag the not-kudzu site at 0.7.
+:::
+
 ### Practice: choose a cutoff for the field crew
 
 A model scored 10 sites. The crew must catch **at least 4 of the 5 kudzu patches**, with as few wasted trips as possible. Click on the plot to set your cutoff, then fill in both tables.
@@ -4997,6 +5268,20 @@ Each cutoff gives one pair of numbers:
 - **False positive rate (FPR)** = FP / all real non-kudzu.
 
 Plotting the pair for every cutoff gives the **ROC curve**. The **area under it (AUC)** sums up the model across all cutoffs.
+
+::: {.worked-example}
+**Worked example** (different numbers from the exercise below)
+
+The same six sites as the last worked example. Four are kudzu, so TPR = TP / 4. Two aren't, so FPR = FP / 2.
+
+| cutoff | TP | FP | TPR | FPR | point to plot (FPR, TPR) |
+|---|---|---|---|---|---|
+| 0.8 | 1 | 0 | 0.25 | 0 | (0, 0.25) |
+| 0.5 | 2 | 1 | 0.5 | 0.5 | (0.5, 0.5) |
+| 0.3 | 4 | 1 | 1 | 0.5 | (0.5, 1) |
+
+FPR goes **across** and TPR goes **up**. Lowering the cutoff flags more sites, so the points move up and to the right.
+:::
 
 ### Practice: draw the ROC curve
 

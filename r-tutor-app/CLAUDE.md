@@ -1317,6 +1317,20 @@ future module:
      fresh numbers, which needs a new "enter a number" question type.
    - Decide the ML modules' order relative to Modules 6-7, and get advisor sign-off on the
      methods list.
+   - **Collapsible sidebar (2026-12-03).** With ~100 topics, the flat learnr sidebar was
+     overwhelming. `module_sidebar_ui(titles)` (`R/tutor_utils.R`, called next to
+     `gating_ui()` in course.Rmd) inserts one clickable "Module N: title" header per module and
+     shows only the open module's topics (the "Module N: " prefix is stripped from each entry,
+     since the header carries it). The module you're in opens automatically. Purely visual:
+     learnr's own `li.topic` entries stay in place and in order (learnr keeps references to
+     them), headers are extra `li`s, and gating's "(locked)" marks still find entries by link.
+     Topic headings in the .Rmd still carry the "Module N:" prefix -- the dashboard catalogs
+     and topic anchors depend on it. Module titles live in the course.Rmd call.
+   - **Worked examples (2026-12-03).** Every ML exercise has a "Worked example" box just
+     before its `### Practice` heading (pandoc fenced div `::: {.worked-example}`, styled by a
+     `<style>` block at the top of Module 8): the same calculation with different numbers,
+     so students see every step before doing it. Keep the numbers different from the
+     exercise's answers if you edit one.
 22. Remaining:
    - **Redeploy BOTH Connect Cloud apps** for the 2026-10-22 activity/quiz logging and the
      rebuilt dashboard (see "Instructor dashboard" above): `deploy/course/` (until then the

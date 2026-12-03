@@ -1314,3 +1314,121 @@ module_tutor_panel_ui <- function(accordion_id, chat_id) {
     )
   )
 }
+
+# ---------------------------------------------------------------------------
+# Collapsible module sidebar
+# ---------------------------------------------------------------------------
+#' Groups learnr's topic sidebar by module: one clickable "Module N: title"
+#' header per module, with that module's topics listed under it only while
+#' it's open. The module you're in opens automatically (and the others close)
+#' whenever you move to a topic in a different module; any header can be
+#' clicked to open or close it by hand.
+#'
+#' Purely visual: learnr's own topic entries (<li class="topic">) are left in
+#' place and in order -- learnr keeps direct references to them, so the
+#' headers are extra <li>s inserted between them and the grouping is done by
+#' hiding/showing entries. Gating's "(locked)" marks, which find entries by
+#' link, keep working. Module number comes from each topic's anchor
+#' (#section-module-N-...); a topic without one is left ungrouped.
+#'
+#' `titles`: named character vector, module number -> title.
+module_sidebar_ui <- function(titles) {
+  htmltools::tagList(
+    htmltools::tags$style(htmltools::HTML("
+#tutorial-topic li.module-group-header { cursor: pointer; font-weight: 600; padding: 8px 10px 8px 4px; margin-top: 4px; border-top: 1px solid #e5e5e5; list-style: none; display: flex; gap: 6px; align-items: baseline; user-select: none; }
+#tutorial-topic li.module-group-header:hover { background: #f2f6fa; }
+#tutorial-topic li.module-group-header .module-caret { display: inline-block; width: 0.9em; text-align: center; font-size: 1.3em; line-height: 1; transition: transform 0.15s; color: #888; }
+#tutorial-topic li.module-group-header.open .module-caret { transform: rotate(90deg); }
+#tutorial-topic li.module-group-header.has-current { color: #1a6fb0; }
+#tutorial-topic li.module-group-item { padding-left: 14px; }
+#tutorial-topic li.module-group-item.module-collapsed { display: none !important; }
+")),
+    htmltools::tags$script(htmltools::HTML(sprintf("
+(function() {
+  var TITLES = %s;
+  var built = false;
+
+  function moduleOf(li) {
+    var a = li.querySelector('a');
+    var m = a && (a.getAttribute('href') || '').match(/^#section-module-([0-9]+)-/);
+    return m ? m[1] : null;
+  }
+
+  function setOpen(num, open) {
+    document.querySelectorAll('#tutorial-topic li.module-group-header[data-module=\"' + num + '\"]').forEach(function(h) {
+      h.classList.toggle('open', open);
+      h.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.querySelectorAll('#tutorial-topic li.module-group-item[data-module=\"' + num + '\"]').forEach(function(li) {
+      li.classList.toggle('module-collapsed', !open);
+    });
+  }
+
+  var currentModule = null;
+  function syncCurrent() {
+    var cur = document.querySelector('#tutorial-topic li.topic.current');
+    var num = cur ? cur.getAttribute('data-module') : null;
+    document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) {
+      h.classList.toggle('has-current', h.getAttribute('data-module') === num);
+    });
+    if (num && num !== currentModule) {
+      currentModule = num;
+      document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) {
+        var n = h.getAttribute('data-module');
+        setOpen(n, n === num);
+      });
+    }
+  }
+
+  function build() {
+    var ul = document.querySelector('#tutorial-topic ul');
+    if (!ul || built) return !!built;
+    var items = Array.prototype.slice.call(ul.querySelectorAll(':scope > li.topic'));
+    if (items.length === 0) return false;
+    built = true;
+    var last = null;
+    items.forEach(function(li) {
+      var num = moduleOf(li);
+      if (!num) return;
+      li.classList.add('module-group-item');
+      li.setAttribute('data-module', num);
+      var a = li.querySelector('a');
+      if (a) a.textContent = a.textContent.replace(/^Module [0-9]+:\\s*/, '');
+      if (num !== last) {
+        var h = document.createElement('li');
+        h.className = 'module-group-header';
+        h.setAttribute('data-module', num);
+        h.setAttribute('role', 'button');
+        h.setAttribute('tabindex', '0');
+        var caret = document.createElement('span');
+        caret.className = 'module-caret';
+        caret.textContent = '\\u203A';
+        var label = document.createElement('span');
+        label.textContent = 'Module ' + num + (TITLES[num] ? ': ' + TITLES[num] : '');
+        h.appendChild(caret);
+        h.appendChild(label);
+        var toggle = function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(num, !h.classList.contains('open'));
+        };
+        h.addEventListener('click', toggle);
+        h.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+        ul.insertBefore(h, li);
+        last = num;
+      }
+    });
+    document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) { setOpen(h.getAttribute('data-module'), false); });
+    syncCurrent();
+    new MutationObserver(syncCurrent).observe(ul, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    return true;
+  }
+
+  // learnr builds the sidebar after the page loads, so wait for it.
+  var tries = 0;
+  var timer = setInterval(function() {
+    if (build() || ++tries > 200) clearInterval(timer);
+  }, 100);
+})();
+", jsonlite::toJSON(as.list(titles), auto_unbox = TRUE)))))
+}
