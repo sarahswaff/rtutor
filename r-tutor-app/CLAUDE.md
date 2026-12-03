@@ -1290,7 +1290,7 @@ future module:
     a wrong quiz answer keeps things locked and the right one unlocks; the 5th failed
     attempt unlocks; a pass unlocks; progress survives a reload. The Module 1 welcome tells
     students how it works.
-21. DONE (2026-12-03, NOT deployed): **machine learning Modules 8-15** -- see
+21. DONE (2026-12-03, committed; NOT deployed): **machine learning Modules 8-15** -- see
     "Curriculum" above for what's in them. Still to do before they go live:
    - **Progress gating is switched off locally** with `COURSE_GATE_FROM_MODULE=off` in the
      local `.Renviron` (`gate_applies_to_module()` in `R/tutor_utils.R`): unset = every
@@ -1298,10 +1298,11 @@ future module:
      Re-enable it BACKWARD: set N to 15, check the gates in Module 15 work, then 14, and so
      on down to 1, then remove the line. That way no one has to finish the whole course to
      test the last modules' gates.
-   - **`migrations/2026-12-03_ml_modules.sql` is written but NOT applied.** Applying it
-     changes every live student's progress banner (get_student_progress() counts all
-     `exercises` rows), so apply it when the ML modules deploy. Until it's applied, the ML
-     exercise tutor chats can't start and ML attempts aren't logged (module-wide chats work).
+   - `migrations/2026-12-03_ml_modules.sql` was APPLIED to the live DB on 2026-12-03 (modules
+     8-15, 17 exercises; 39 exercises total). Live students' progress banners now count the
+     ML exercises even though the deployed course doesn't have them yet -- deploy soon.
+   - Tutor chats can't be tested locally: the working Anthropic API key exists only in the
+     Connect Cloud deployment's environment, not in the local `.Renviron` (which returns 401).
    - Deploy: `deploy/course/` must also get `R/ml_modules.R` (flattened like the other R
      files, with `course.Rmd`'s `source("../R/ml_modules.R")` path adjusted the same way);
      then rebuild the dashboard catalogs with `R/build_course_catalog.R`.
