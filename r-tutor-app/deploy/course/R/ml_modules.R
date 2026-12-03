@@ -563,6 +563,122 @@ ml_viz_mixed <- function() {
     ml_theme()
 }
 
+# --- Module 8 "Try it together" steps (guided_steps_ui()) -------------------
+# Numbers differ from each topic's worked example and graded exercise.
+ML_KINDS_CHOICES <- c("Supervised learning" = "supervised", "Unsupervised learning" = "unsupervised", "Reinforcement learning" = "reinforcement")
+ML_GUIDED$kinds <- list(
+  list(type = "choice", answer = "supervised", choices = ML_KINDS_CHOICES,
+       prompt = "A field crew labeled 500 trees as **healthy** or **sick**. You want to predict which of the park's other trees are sick. Which kind of learning is that?",
+       hint = "Do the examples come with the answer attached?",
+       success = "Right: every example has its answer (healthy or sick), so the model can learn from them. That's supervised."),
+  list(type = "choice", answer = "reinforcement", choices = ML_KINDS_CHOICES,
+       prompt = "A program controls a reservoir's gates. It tries different settings and gets a reward each day it keeps the water level in the safe range. Which kind?",
+       hint = "Nobody gives it the right answer. What does it learn from instead?",
+       success = "Right: it learns by trial and error, from rewards. That's reinforcement learning."),
+  list(type = "choice", answer = "unsupervised", choices = ML_KINDS_CHOICES,
+       prompt = "You have water chemistry from 200 lakes, with no labels, and you want to see whether the lakes fall into natural types. Which kind?",
+       hint = "Is there an answer to learn from, or are you looking for structure in the data itself?",
+       success = "Right: no labels, just looking for groups. That's unsupervised.")
+)
+
+# lm(): three points (1, 4), (2, 4), (3, 8). Line A = 1 + 2x (total 3);
+# line B = 2 + 1.5x (total 3.5). The exercise uses six points (ML_LINE).
+ML_GUIDED$least_squares <- list(
+  list(type = "number", answer = 5,
+       prompt = "Three points: (1, 4), (2, 4) and (3, 8). Line A is **prediction = 1 + 2 × x**. What does it predict at **x = 2**?",
+       hint = "Put 2 in for x: 1 + 2 × 2.",
+       success = "Right: 1 + 2 × 2 = 5."),
+  list(type = "number", answer = -1,
+       prompt = "The real y at x = 2 is 4. What is the **miss** there (real y minus prediction)?",
+       hint = "4 - 5.",
+       success = "Right: -1. The point is 1 below the line."),
+  list(type = "number", answer = 3,
+       prompt = "The misses at x = 1, 2 and 3 are 1, -1 and 1. **Square** each one and add them up. What's line A's **total of squared misses**?",
+       hint = "1² + (-1)² + 1². A negative number squared is positive.",
+       success = "Right: 1 + 1 + 1 = 3."),
+  list(type = "choice", answer = "a", choices = c("Line A (total 3)" = "a", "Line B (total 3.5)" = "b"),
+       prompt = "Line B, **prediction = 2 + 1.5 × x**, has a total of 3.5 on the same points. Between these two, which line would `lm()` prefer?",
+       hint = "`lm()` wants the smallest total of squared misses.",
+       success = "Right: A's total is smaller. `lm()` does the same comparison over every possible line, and keeps the one with the smallest total.")
+)
+
+# Logistic regression: score = -6 + 2 x band 1 + 3 x band 2. The worked
+# example uses -3 + 1 x band 1 + 2 x band 2; the exercise -4 + 2 x band 1 + band 2.
+ML_GUIDED$logistic <- list(
+  list(type = "number", answer = 1,
+       prompt = "A model says **score = -6 + 2 × band 1 + 3 × band 2**. A pixel has band 1 = 2 and band 2 = 1. What is its **score**?",
+       hint = "-6 + 2 × 2 + 3 × 1.",
+       success = "Right: -6 + 4 + 3 = 1."),
+  list(type = "number", answer = 0.73, tol = 0.01,
+       prompt = "Look the score up in the score-to-probability table above. What is the **probability** of kudzu?",
+       hint = "Find a score of 1 in the top row, and read the number under it.",
+       success = "Right: a score of 1 means a probability of 0.73."),
+  list(type = "choice", answer = "yes", choices = c("Yes (1)" = "yes", "No (0)" = "no"),
+       prompt = "Does the model say this pixel **is kudzu**?",
+       hint = "The model says kudzu when the probability is above 0.5.",
+       success = "Right: 0.73 is above 0.5, so the model says kudzu."),
+  list(type = "number", answer = 2,
+       prompt = "Now find a point on the **decision boundary**, where the score is exactly 0. Set band 1 = 0. What must band 2 be?",
+       hint = "-6 + 2 × 0 + 3 × band 2 = 0, so 3 × band 2 = 6.",
+       success = "Right: band 2 = 2, so (0, 2) is on the boundary. With band 1 = 3, band 2 = 0, so (3, 0) is on it too."),
+  list(type = "choice", answer = "line", choices = c("A straight line" = "line", "A curve" = "curve", "A circle" = "circle"),
+       prompt = "What shape is the boundary through (0, 2) and (3, 0)?",
+       hint = "The score is a weighted sum. Where a weighted sum equals 0 is always the same shape.",
+       success = "Right: logistic regression's boundary is always a straight line.")
+)
+
+# Lasso: read the small weight table shown above the steps in course.Rmd.
+ML_GUIDED$lasso <- list(
+  list(type = "choice", answer = "wind", choices = c("rain today" = "today", "rain yesterday" = "yesterday", "wind" = "wind"),
+       prompt = "Which predictor **drops out first** as the penalty goes up?",
+       hint = "Which weight is the first to reach 0?",
+       success = "Right: wind's weight is already 0 at a penalty of 1. It was the weakest predictor."),
+  list(type = "number", answer = 1,
+       prompt = "At a penalty of 2, **how many** predictors are still in the model?",
+       hint = "Count the weights in the penalty-2 column that aren't 0.",
+       success = "Right: only rain today is left, and even its weight has shrunk."),
+  list(type = "choice", answer = "ridge", choices = c("Lasso" = "lasso", "Ridge" = "ridge"),
+       prompt = "Which method would have kept **all three** predictors, just with smaller weights?",
+       hint = "One method shrinks weights toward 0 but never all the way.",
+       success = "Right: ridge shrinks every weight but keeps every predictor."),
+  list(type = "choice", answer = "under", choices = c("Overfitting" = "over", "Underfitting" = "under"),
+       prompt = "Suppose the penalty is so strong that even rain today drops out, so the model predicts the same flow every day. What's that called?",
+       hint = "Is the model fitting the noise, or missing real signal?",
+       success = "Right: it's ignoring real signal, which is underfitting. The usual fix is to try several penalties and keep the one that does best on held-out data.")
+)
+
+# Mixed effects: grouped readings.
+ML_GUIDED$mixed <- list(
+  list(type = "choice", answer = "yes", choices = c("Yes: by stream" = "yes", "No: every row is separate" = "no"),
+       prompt = "A study measures water temperature at **8 streams**, every day for a year. Do the rows come in groups?",
+       hint = "Are some rows more alike than others because of where they were measured?",
+       success = "Right: readings from the same stream are more alike than readings from different streams."),
+  list(type = "choice", answer = "offset", choices = c("That stream's own offset" = "offset", "The effect shared by all streams" = "shared"),
+       prompt = "Stream 3 is about 4 °C colder than the others, every day. In a mixed-effects model, what is that 4 °C?",
+       hint = "Is it true of every stream, or just one?",
+       success = "Right: it belongs to one stream, so it's that stream's offset."),
+  list(type = "choice", answer = "shared", choices = c("That stream's own offset" = "offset", "The effect shared by all streams" = "shared"),
+       prompt = "At every stream, the water warms about 0.3 °C for each 1 °C rise in air temperature. Which part of the model is that?",
+       hint = "Is it true of every stream, or just one?",
+       success = "Right: it holds at every stream, so it's the shared effect.")
+)
+
+# When to use a linear model: a hump-shaped case it can't fit.
+ML_GUIDED$when8 <- list(
+  list(type = "choice", answer = "hump", choices = c("It rises steadily" = "steady", "It rises, then falls" = "hump"),
+       prompt = "**Case:** a survey finds a wildflower is rare in dry soil, common in medium soil moisture, and rare again in very wet soil. As soil moisture goes up, what does the flower's abundance do?",
+       hint = "Follow it from dry, to medium, to very wet.",
+       success = "Right: up, then back down. That's a hump."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "Can a single straight line follow that pattern?",
+       hint = "A straight line can go up, or down, but how many times can it change direction?",
+       success = "Right: a straight line can't rise and then come back down."),
+  list(type = "choice", answer = "not_as_is", choices = c("A plain linear model, as is" = "as_is", "Not a plain linear model: use one that can bend, or add a bend by hand" = "not_as_is"),
+       prompt = "So what fits this case?",
+       hint = "Think about the shape problem you just found.",
+       success = "Right. A plain linear model would miss the hump. A tree-based model (Module 9) finds bends on its own, or you can build the bend into a linear model by hand.")
+)
+
 # ===========================================================================
 # Module 9: trees
 # ===========================================================================
@@ -796,6 +912,124 @@ ml_viz_shap <- function() {
     labs(title = "SHAP: why the model scored one pixel the way it did", subtitle = "Start from the average prediction, then each variable pushes it up or down. Illustrative numbers.", x = "predicted chance of kudzu", y = NULL, fill = NULL) +
     ml_theme()
 }
+
+# The forest exercise's three trees with nothing selected, for Module 9's
+# "How it works" picture.
+ml_viz_forest_trees <- function() {
+  ml_forest_render(list(selected = integer(0))) +
+    labs(subtitle = "The three trees used in this topic. Follow yes or no at each question.")
+}
+
+# --- Module 9 "Try it together" steps (guided_steps_ui()) -------------------
+# Trees: two candidate splits of 12 pixels, given in the prompts. Split A
+# leaves 1 mistake, split B 4. The exercise has its own 10 pixels.
+ML_GUIDED$tree <- list(
+  list(type = "number", answer = 1,
+       prompt = "**Split A**, at summer greenness 0.6. Left of it: **1 kudzu, 6 not kudzu**. How many mistakes on the left side?",
+       hint = "The left side predicts whichever it has more of (not kudzu). Every kudzu pixel there is a mistake.",
+       success = "Right: 1. The left side says \"not kudzu\", so its 1 kudzu pixel is a mistake."),
+  list(type = "number", answer = 1,
+       prompt = "Right of split A: **5 kudzu, 0 not kudzu**. What's split A's **total** mistakes, both sides together?",
+       hint = "The right side has no mistakes. Add that to the left side's 1.",
+       success = "Right: 1 + 0 = 1."),
+  list(type = "number", answer = 4,
+       prompt = "**Split B**, at winter greenness 0.4. Below it: **5 kudzu, 3 not kudzu**. Above it: **1 kudzu, 3 not kudzu**. What's split B's total mistakes?",
+       hint = "On each side, the mistakes are the smaller of the two counts: 3 below, and 1 above.",
+       success = "Right: 3 + 1 = 4."),
+  list(type = "choice", answer = "a", choices = c("Split A" = "a", "Split B" = "b"),
+       prompt = "Which split would a decision tree choose first?",
+       hint = "It picks the split with the fewest mistakes.",
+       success = "Right: A leaves fewer mistakes. The tree tries every possible split like this and keeps the best one.")
+)
+
+# Forest: pixel S (summer 0.55, winter 0.25) through the exercise's three
+# trees votes 0, 1, 1 (P in the exercise votes 1, 1, 0).
+ML_GUIDED$forest <- list(
+  list(type = "number", answer = 0,
+       prompt = "Pixel **S** has summer greenness **0.55** and winter greenness **0.25**. Trace it down **tree 1**. What's its vote (1 = kudzu, 0 = not kudzu)?",
+       hint = "Tree 1 asks: Summer > 0.6? S's summer is 0.55.",
+       success = "Right: 0.55 isn't above 0.6, so S goes \"no\" and lands in Not kudzu."),
+  list(type = "number", answer = 1,
+       prompt = "Now **tree 2**. What's its vote?",
+       hint = "Tree 2 asks Winter < 0.5? first (0.25: yes), then Summer > 0.5? (0.55: yes).",
+       success = "Right: yes, then yes, which lands in Kudzu."),
+  list(type = "number", answer = 1,
+       prompt = "Now **tree 3**. What's its vote?",
+       hint = "Tree 3 asks Summer > 0.8? first (no), then Winter < 0.3? (0.25: yes).",
+       success = "Right: no, then yes, which lands in Kudzu."),
+  list(type = "choice", answer = "kudzu", choices = c("Kudzu" = "kudzu", "Not kudzu" = "not"),
+       prompt = "What does the **forest** say about S?",
+       hint = "The votes were 0, 1 and 1. The forest goes with the majority.",
+       success = "Right: 2 votes to 1 for kudzu."),
+  list(type = "choice", answer = "wrong", choices = c("Right" = "right", "Wrong" = "wrong"),
+       prompt = "Out-of-bag check: training row **H** is really kudzu. Trees 2 and 3 trained on it; tree 1 says **0**. Is H's out-of-bag vote right or wrong?",
+       hint = "Only tree 1 didn't train on H, so tree 1's vote is the out-of-bag vote. Compare it with the truth.",
+       success = "Right: tree 1 says 0, but H is really kudzu, so it's wrong."),
+  list(type = "number", answer = 0.4, tol = 0.01,
+       prompt = "Out of 5 training rows, the out-of-bag vote got **2** wrong. What's the **out-of-bag error**, as a decimal?",
+       hint = "The share wrong: 2 out of 5.",
+       success = "Right: 2 / 5 = 0.4.")
+)
+
+# Boosting: real values 5, 9 and 13.
+ML_GUIDED$boosting <- list(
+  list(type = "number", answer = -4,
+       prompt = "Three sites really have values **5, 9 and 13**. The first tree predicts the average, **9**, for all three. What's the leftover miss for the first site (real minus predicted)?",
+       hint = "5 - 9.",
+       success = "Right: -4. The leftovers for the three sites are -4, 0 and 4."),
+  list(type = "number", answer = 6,
+       prompt = "The second tree is fit to those leftovers, and predicts **-3, 0 and 3**. Add it to the first tree. What's the new prediction for the first site?",
+       hint = "The first tree's 9, plus the second tree's -3.",
+       success = "Right: 9 + (-3) = 6. Closer to the real 5 than 9 was."),
+  list(type = "number", answer = -1,
+       prompt = "What's the first site's leftover miss **now**?",
+       hint = "Real minus the new prediction: 5 - 6.",
+       success = "Right: -1. The next tree would be fit to leftovers of -1, 0 and 1."),
+  list(type = "choice", answer = "boost", choices = c("Boosting" = "boost", "A random forest" = "forest"),
+       prompt = "Which method builds its trees one after another like this, each fixing what's still wrong?",
+       hint = "In the other method, each tree is grown on its own and they vote.",
+       success = "Right: boosting. A forest's trees are independent and vote; boosting's trees form a chain.")
+)
+
+# Importance and SHAP.
+ML_GUIDED$importance <- list(
+  list(type = "number", answer = 0.15, tol = 0.005,
+       prompt = "A model is right **0.85** of the time. Shuffle the **elevation** column, and it drops to **0.70**. How much did accuracy drop?",
+       hint = "0.85 - 0.70.",
+       success = "Right: 0.15."),
+  list(type = "number", answer = 0.01, tol = 0.005,
+       prompt = "Shuffle the **wind** column instead, and accuracy is **0.84**. How much did it drop?",
+       hint = "0.85 - 0.84.",
+       success = "Right: 0.01, almost nothing."),
+  list(type = "choice", answer = "elevation", choices = c("Elevation" = "elevation", "Wind" = "wind"),
+       prompt = "Which column does the model lean on more?",
+       hint = "Which one hurt accuracy more when it was made useless?",
+       success = "Right: elevation. Shuffling it cost much more accuracy."),
+  list(type = "number", answer = 0.5, tol = 0.005,
+       prompt = "SHAP for one pixel: the average prediction is **0.40**. Summer greenness pushes it **up 0.20**, and elevation pushes it **down 0.10**. What's this pixel's prediction?",
+       hint = "Start at 0.40, add 0.20, take away 0.10.",
+       success = "Right: 0.40 + 0.20 - 0.10 = 0.50."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "Does elevation's high importance show that elevation **causes** the outcome?",
+       hint = "Importance measures what the model uses to predict. Is that the same as what causes what?",
+       success = "Right: importance is not cause. Elevation might go along with something else that matters.")
+)
+
+# When to use a tree model: a case that needs predictions beyond the data.
+ML_GUIDED$when9 <- list(
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No: the coming winters are warmer" = "no"),
+       prompt = "**Case:** a team has 40 years of winter temperatures and the date each lake's ice melted. They want to predict ice-melt dates for future winters, which are expected to be warmer than any on record. Are those future winters inside the range of the training data?",
+       hint = "Compare the future winters with the warmest winter in the 40 years.",
+       success = "Right: they're warmer than anything the model will have seen."),
+  list(type = "choice", answer = "same", choices = c("About the same date as for the warmest winters it saw" = "same", "An even earlier date, extending the trend" = "extend"),
+       prompt = "For a winter warmer than any it trained on, what will a random forest predict?",
+       hint = "Each leaf predicts an average of training rows. Can an average go past the most extreme value?",
+       success = "Right: it stops at what it has seen, so it can't predict an even earlier melt."),
+  list(type = "choice", answer = "not_forest", choices = c("A random forest" = "forest", "Not a forest: a model that can extend a steady trend, like a linear model" = "not_forest"),
+       prompt = "So which fits this case better?",
+       hint = "The whole point is predicting beyond the record.",
+       success = "Right. Trees can't extrapolate. If the trend is steady, a linear model can extend it (with care, since no model has seen those winters either).")
+)
 
 # ===========================================================================
 # Module 10: neural networks -- how they learn

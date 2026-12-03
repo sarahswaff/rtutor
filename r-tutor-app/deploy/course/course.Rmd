@@ -5705,24 +5705,78 @@ quiz_question_server(input, output, session, "m8_limit_quiz", module_number = 8,
   wrong_memorize = list(correct = FALSE, message = "With only two weights and an intercept, this model is far too simple to memorize anything. Its problem is the opposite: it's too rigid.")
 ))
 
+quiz_question_server(input, output, session, "m8_mixed_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right. Twenty readings from one site mostly repeat what that site is like, so they aren't 20 independent pieces of evidence. A model that ignores the grouping will be overconfident. A mixed-effects model knows which readings belong together."),
+  wrong_size = list(correct = FALSE, message = "300 rows is plenty for a simple model. The problem is what the rows are: 20 readings from each of 15 sites."),
+  wrong_fine = list(correct = FALSE, message = "More rows only add certainty when they're independent. Readings from the same site are alike, so they add less than they seem to."),
+  wrong_order = list(correct = FALSE, message = "Row order doesn't matter to the model. What matters is that readings from the same site are alike.")
+))
+
 sketch_exercise_server(input, output, session, "ml_best_line", "module8_best_line", "tutor_accordion_m8_1", ML_SPECS$best_line)
 sketch_exercise_server(input, output, session, "ml_logistic", "module8_logistic_boundary", "tutor_accordion_m8_2", ML_SPECS$logistic)
+guided_steps_server(input, output, session, "m8_kinds_steps", ML_GUIDED$kinds)
+guided_steps_server(input, output, session, "m8_lm_steps", ML_GUIDED$least_squares)
+guided_steps_server(input, output, session, "m8_logistic_steps", ML_GUIDED$logistic)
+guided_steps_server(input, output, session, "m8_lasso_steps", ML_GUIDED$lasso)
+guided_steps_server(input, output, session, "m8_mixed_steps", ML_GUIDED$mixed)
+guided_steps_server(input, output, session, "m8_when_steps", ML_GUIDED$when8)
 ```
 
 ## Module 8: Welcome to machine learning
 
-This module starts the machine learning part of the course. **Machine learning** means learning a rule from examples instead of writing the rule by hand. You've already done it: `lm()` in Module 6 learned a slope from fish data.
+::: {.lesson-goal}
+**By the end of this module:** I can work out by hand how a weighted-sum model makes a prediction, either a number like stream flow or a yes/no like 'is this pixel kudzu?', and choose between linear, logistic, lasso/ridge and mixed-effects models for a given data set.
+
+**This topic:** I can tell supervised, unsupervised and reinforcement learning apart.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- `lm(outcome ~ predictor, data = ...)` fits a straight line. Its **slope** is how much the outcome changes per 1-unit step in the predictor, and its **intercept** is the prediction when the predictor is 0. ([Linear regression](#module-6-linear-regression))
+- A **miss** is the real value minus the prediction. Squaring the misses makes them all positive, and makes big ones count extra. ([RMSE](#module-6-rmse-how-far-off-are-the-guesses))
+- A straight line only fits data whose shape is a straight line. ([Is it a line, or a curve?](#module-6-is-it-a-line-or-a-curve))
+- A model has to be judged on data it didn't learn from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+:::
+
+This module starts the machine learning part of the course. **Machine learning** means learning a rule from examples instead of writing the rule by hand. You've already done it: `lm()` in Module 6 learned a slope from data.
 
 Two running examples come up again and again:
 
 - **The stream gauge.** Predict a stream's daily flow from rainfall.
 - **Kudzu.** Map an invasive vine from satellite data. Each 10 m pixel is described by **64 numbers**, an *embedding* from a geospatial foundation model (AlphaEarth). For now, think of them as 64 columns that summarize what a place looks like through the year. Module 13 explains what they are.
 
+The machine learning modules are grouped by **how the models work**: models that weigh and add (this module), models that ask yes/no questions, neural networks, and models that treat data as points in space. Then come two modules on checking a model honestly. Many exercises have you **draw on a plot and work numbers out by hand**: the same calculation the computer does, small enough to do yourself.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+### How it works
+
 There are three kinds of machine learning:
 
 - **Supervised learning** learns from examples that come with the answer: pixels a field crew labeled kudzu or not, days with measured flow. Most of this course is supervised.
 - **Unsupervised learning** has no answers. It looks for structure on its own, like groups of similar pixels.
 - **Reinforcement learning** learns by trial and error, collecting rewards. It's how game-playing programs learn, and part of how chatbots are tuned. This course only names it.
+
+The quickest test: **is the answer attached to each example?** If yes, it's supervised. If there's no answer and you're looking for patterns, it's unsupervised. If something acts and gets rewarded, it's reinforcement.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a stream gauge has two years of daily rainfall, each day with the flow that was measured. You want to predict tomorrow's flow from tomorrow's rain forecast.
+
+1. **Is the answer attached to each example?** Yes: every day comes with its measured flow.
+2. **Is anything acting and getting rewarded?** No.
+3. **So:** it's **supervised learning**. The model learns from days where the answer is known, then predicts days where it isn't.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m8_kinds_steps", ML_GUIDED$kinds)
+```
+
+### Your turn: name the kind
 
 ```{r, echo=FALSE}
 quiz_question_ui("m8_kinds_quiz", "You have the 64 numbers for a million pixels but no labels, and you want to find groups of places that look alike. Which kind of machine learning is that?", c(
@@ -5732,28 +5786,39 @@ quiz_question_ui("m8_kinds_quiz", "You have the 64 numbers for a million pixels 
 ))
 ```
 
-The ML modules are grouped by **how the models work**: models that weigh and add (this module), models that ask yes/no questions, neural networks, and models that treat data as points in space. Then come two modules on checking a model honestly. Many exercises have you **draw on a plot and work numbers by hand** -- the same calculation the computer does, small enough to do yourself.
-
-Every topic ends with a tutor panel for questions about the module's ideas. Graded exercises have their own tutor, too.
-
 ```{r, echo=FALSE}
 ml_module_chat(8, "a")
 ```
 
 ## Module 8: What lm() actually does
 
-Many people use `lm()` without knowing what it does. It's simpler than it looks. A straight line is just **two numbers**:
+::: {.lesson-goal}
+**Goal:** I can work out a line's total of squared misses by hand, and explain how `lm()` picks the best line.
+:::
+
+Many people use `lm()` without knowing what it does. It's simpler than it looks.
+
+### How it works
+
+A straight line is just **two numbers**: an intercept and a slope.
 
 ```{r, echo=FALSE, fig.width=7, fig.height=4}
 ml_show(ml_viz_line_parts(), 7)
 ```
 
-For each point, the **miss** (also called the *residual*) is how far the real value is from the line: real y minus predicted y. Some misses are positive and some negative, so `lm()` squares each one and adds them up. **`lm()` picks the line with the smallest total of squared misses.** That's all. (It's called *least squares*.)
+To judge a line:
+
+1. **Predict** each point's y from the line: intercept + slope × x.
+2. Find each point's **miss** (also called the *residual*): real y minus predicted y.
+3. **Square** each miss, so negative and positive misses both count.
+4. **Add** them up.
+
+**`lm()` picks the line with the smallest total of squared misses.** That's all. (It's called *least squares*.)
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-Three points: (1, 2), (2, 5) and (3, 4). Try the line **prediction = 1 + 1.2 × x**.
+**Task:** three points, (1, 2), (2, 5) and (3, 4). How good is the line **prediction = 1 + 1.2 × x**?
 
 | x | y | prediction | miss (y - prediction) | miss squared |
 |---|---|---|---|---|
@@ -5762,14 +5827,18 @@ Three points: (1, 2), (2, 5) and (3, 4). Try the line **prediction = 1 + 1.2 × 
 | 3 | 4 | 1 + 1.2 × 3 = 4.6 | 4 - 4.6 = -0.6 | 0.36 |
 | | | | **total** | **2.96** |
 
-The point at x = 2 sits 1.6 **above** the line and makes most of the total. Raising the line a little near x = 2 would shrink that square more than it grows the others.
-
-In the exercise, the two spots you click set the line, and its equation appears under the plot. Use those two numbers for every prediction. A good first try goes through the middle of the points, with about as many points above the line as below it.
+The point at x = 2 sits 1.6 **above** the line and makes up most of the total. Raising the line a little near x = 2 would shrink that square more than it grows the others.
 :::
 
-### Practice: beat lm() by hand
+### Try it together
 
-Place a line on the plot by clicking two spots. Then fill in the table using **your** line's equation, shown under the plot. After you submit, red squares show each miss squared. Your goal: get your total within about 30% of the smallest total possible.
+```{r, echo=FALSE}
+guided_steps_ui("m8_lm_steps", ML_GUIDED$least_squares)
+```
+
+### Your turn: beat lm() by hand
+
+Place a line on the plot by clicking two spots. Its equation appears under the plot: use those two numbers for every prediction. Then fill in the table. After you submit, red squares show each miss squared. Your goal: get your total within about 30% of the smallest total possible. A good first try goes through the middle of the points, with about as many points above the line as below it.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_best_line", ML_SPECS$best_line)
@@ -5807,35 +5876,52 @@ ml_module_chat(8, "b")
 
 ## Module 8: Yes-or-no outcomes: logistic regression
 
-For a yes/no outcome (kudzu or not), **logistic regression** works the same way at first: multiply each input by a weight and add, giving a **score**. Then it squashes the score into a probability between 0 and 1 with an S-shaped curve:
+::: {.lesson-goal}
+**Goal:** I can turn a weighted sum into a probability of kudzu, and find where the model's decision boundary is.
+:::
+
+For a yes/no outcome, like kudzu or not, **logistic regression** starts the same way as a linear model, then turns the result into a probability.
+
+### How it works
+
+1. Multiply each input by its weight and add, plus an intercept. This gives a **score**.
+2. Squash the score into a probability between 0 and 1 with an S-shaped curve. This table does it for you:
 
 | score | -3 | -2 | -1 | 0 | 1 | 2 | 3 |
 |---|---|---|---|---|---|---|---|
 | probability | 0.05 | 0.12 | 0.27 | 0.50 | 0.73 | 0.88 | 0.95 |
 
-A score of 0 is exactly on the fence: probability 0.5. Positive scores lean kudzu, negative scores lean not kudzu.
+3. The model says **kudzu (1)** when the probability is above 0.5, which happens exactly when the score is above 0.
+
+A score of 0 is exactly on the fence. Every point with a score of 0 makes up the **decision boundary**: kudzu on one side, not kudzu on the other.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-A different model: **score = -3 + 1 × band 1 + 2 × band 2**.
+**Task:** a model says **score = -3 + 1 × band 1 + 2 × band 2**. Score two pixels, then find its boundary.
 
 | band 1 | band 2 | score | probability (lookup table) | model says kudzu? |
 |---|---|---|---|---|
 | 1 | 2 | -3 + 1 + 4 = 2 | 0.88 | 1 (above 0.5) |
 | 2 | 0 | -3 + 2 + 0 = -1 | 0.27 | 0 |
 
-The probability is above 0.5 exactly when the score is above 0, so the **decision boundary** is every point with a score of exactly 0. To find two points on it, pick a band 1 value and solve for band 2:
+To find two points on the boundary, pick a band 1 value and solve for the band 2 value that makes the score 0:
 
 - band 1 = 1: -3 + 1 + 2 × band 2 = 0, so band 2 = 1. Point (1, 1).
 - band 1 = 3: -3 + 3 + 2 × band 2 = 0, so band 2 = 0. Point (3, 0).
 
-Clicking those two points would draw this model's boundary. Your model has different weights, so its boundary is somewhere else.
+The boundary is the straight line through (1, 1) and (3, 0).
 :::
 
-### Practice: score pixels and draw the boundary
+### Try it together
 
-A fitted model for kudzu from two bands is: **score = -4 + 2 × band 1 + 1 × band 2**. Fill in the table for the four numbered pixels, using the lookup table above for the probability. Then draw the model's **decision boundary** -- every spot where it's exactly on the fence -- by clicking two points on it.
+```{r, echo=FALSE}
+guided_steps_ui("m8_logistic_steps", ML_GUIDED$logistic)
+```
+
+### Your turn: score pixels and draw the boundary
+
+A fitted model for kudzu from two bands is: **score = -4 + 2 × band 1 + 1 × band 2**. Fill in the table for the four numbered pixels, using the lookup table above for the probability. Then draw the model's **decision boundary** (every spot where it's exactly on the fence) by clicking two points on it.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_logistic", ML_SPECS$logistic)
@@ -5851,7 +5937,13 @@ ml_module_chat(8, "c")
 
 ## Module 8: Many predictors: lasso and ridge
 
+::: {.lesson-goal}
+**Goal:** I can explain how lasso and ridge rein in a model's weights when there are many predictors, and read which predictors a lasso keeps.
+:::
+
 With 64 bands, or rain today plus rain on each of the last ten days, many predictors say nearly the same thing. A plain linear model then splits the credit among them almost at random, and the weights become large and unstable. It may also fit the training data's noise (*overfitting*, Module 14).
+
+### How it works
 
 **Regularization** fixes this by charging a penalty for large weights, so the model only keeps a big weight when it really earns it.
 
@@ -5862,7 +5954,40 @@ With 64 bands, or rain today plus rain on each of the last ten days, many predic
 ml_show(ml_viz_lasso())
 ```
 
-How strong should the penalty be? Too weak and the model overfits; too strong and it ignores real signal (*underfitting*). That's the **bias-variance trade-off**, and the usual answer is to try several penalties and keep the one that does best on held-out data (Module 14).
+How strong should the penalty be? Too weak and the model overfits; too strong and it ignores real signal (*underfitting*). Balancing the two is called the **bias-variance trade-off**. The usual answer is to try several penalties and keep the one that does best on held-out data (Module 14).
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** a lasso model for kudzu, fitted at three penalty strengths. Which predictors does it keep?
+
+| penalty | 0 | 0.5 | 1.5 |
+|---|---|---|---|
+| summer greenness | 2.0 | 1.7 | 1.1 |
+| winter greenness | -1.5 | -1.0 | -0.3 |
+| distance to road | 0.3 | 0 | 0 |
+
+1. **Penalty 0:** no penalty, so all three predictors are in, with their full weights.
+2. **Penalty 0.5:** distance to road's weight hits 0, so it drops out. The other two shrink.
+3. **Penalty 1.5:** two predictors left, both smaller. Summer greenness, the strongest, shrinks least.
+4. **With ridge instead,** distance to road would have kept a small weight at every penalty.
+:::
+
+### Try it together
+
+A lasso model for stream flow, at three penalties:
+
+| penalty | 0 | 1 | 2 |
+|---|---|---|---|
+| rain today | 3.0 | 2.4 | 1.6 |
+| rain yesterday | 1.2 | 0.6 | 0 |
+| wind | 0.4 | 0 | 0 |
+
+```{r, echo=FALSE}
+guided_steps_ui("m8_lasso_steps", ML_GUIDED$lasso)
+```
+
+### Your turn: read the lasso plot
 
 ```{r, echo=FALSE}
 quiz_question_ui("m8_lasso_quiz", "In the plot above, what happens to a weak predictor's weight as the lasso penalty increases?", c(
@@ -5878,13 +6003,51 @@ ml_module_chat(8, "d")
 
 ## Module 8: Grouped data: mixed-effects models
 
+::: {.lesson-goal}
+**Goal:** I can tell when rows come in groups, and say what a mixed-effects model estimates for them.
+:::
+
 Data often comes in groups: several readings per gauge, many pixels per site. Rows from the same group are more alike than rows from different groups, which breaks the assumption that every row is independent.
+
+### How it works
+
+- A **mixed-effects model** estimates the **shared effect**, the part that holds for every group (here, how much flow rises per mm of rain).
+- It also gives each group its own **offset**, how much higher or lower that group runs than the others.
+- Why it matters: 30 readings from one gauge aren't 30 independent pieces of evidence. A model that treats them as independent is overconfident.
+
+You only need the idea for now: if your rows come in groups, the model should know.
 
 ```{r, echo=FALSE, fig.width=7, fig.height=4.2}
 ml_show(ml_viz_mixed(), 7)
 ```
 
-A **mixed-effects model** handles this: it estimates the effect shared by all groups (here, how much flow rises per mm of rain) and lets each group have its own offset. You only need the idea for now: if your rows come in groups, the model should know.
+### Watch it done
+
+::: {.worked-example}
+**Task:** read the plot above as a mixed-effects model would.
+
+1. **Are the rows grouped?** Yes: each point is one reading, from one of four gauges.
+2. **The shared effect:** every gauge's line rises at about the same rate, about 1.5 units of flow per unit of rain.
+3. **The offsets:** the lines sit at different heights. Gauge D runs about 5 units higher than Gauge A at any rainfall.
+4. **So:** one shared slope, plus one offset per gauge.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m8_mixed_steps", ML_GUIDED$mixed)
+```
+
+### Your turn: grouped readings
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_mixed_quiz", "You have 300 soil-moisture readings: 15 sites, 20 readings each. Why could a model that treats all 300 rows as independent mislead you?", c(
+  "300 rows is too few for any model" = "wrong_size",
+  "Readings from the same site are alike, so the data hold less independent information than 300 separate rows would" = "correct",
+  "It won't: more rows always means more certainty" = "wrong_fine",
+  "The rows have to be sorted by site first" = "wrong_order"
+))
+```
 
 ```{r, echo=FALSE}
 ml_module_chat(8, "e")
@@ -5892,17 +6055,23 @@ ml_module_chat(8, "e")
 
 ## Module 8: When to use it, and when not
 
-Here's a linear model drawn as a diagram. Keep this picture in mind -- a neural network (Module 10) is many of these, stacked.
+::: {.lesson-goal}
+**Goal:** I can decide whether a linear or logistic model fits a problem, and name its main limitations.
+:::
+
+Here's a linear model drawn as a diagram. Keep this picture in mind: a neural network (Module 10) is many of these, stacked.
 
 ```{r, echo=FALSE, fig.width=7, fig.height=3.8}
 ml_show(ml_viz_neuron(), 7)
 ```
 
+### How it works
+
 **Good data for linear and logistic regression:**
 
 - The outcome rises or falls **steadily** with each predictor (or does after a transformation, like a log).
 - You want **interpretable** weights: "each extra mm of rain adds about 1.2 units of flow."
-- Small to medium data sets. With few parameters, these models don't need much data.
+- Small to medium data sets. With few weights to learn, these models don't need much data.
 
 **Limitations:**
 
@@ -5910,6 +6079,25 @@ ml_show(ml_viz_neuron(), 7)
 - **Sensitive to outliers,** because misses are squared.
 - **Correlated predictors** make individual weights unstable (regularization helps).
 - **Assume rows are independent,** which grouped, spatial and time-series data often aren't.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a water agency has 400 days of rainfall and the next day's turbidity (how cloudy the water is). Turbidity rises steadily with rain. They want to tell the public how much each extra mm of rain adds.
+
+1. **What shape?** A steady rise, so a straight line can follow it.
+2. **How much data?** 400 days, plenty for a model with two numbers to learn.
+3. **Do they need a simple explanation?** Yes: "this much per mm" is exactly a slope.
+4. **Decision:** a linear model fits well.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m8_when_steps", ML_GUIDED$when8)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m8_data_quiz", "Which of these is the best fit for a linear model?", c(
@@ -5935,10 +6123,25 @@ ml_module_chat(8, "f")
 
 ## Module 8: Wrapping up
 
+::: {.lesson-goal}
+**Module goal:** I can work out by hand how a weighted-sum model makes a prediction, either a number like stream flow or a yes/no like 'is this pixel kudzu?', and choose between linear, logistic, lasso/ridge and mixed-effects models for a given data set.
+
+**Check yourself.** Can you:
+
+- tell supervised, unsupervised and reinforcement learning apart?
+- work out a line's total of squared misses by hand, and explain how `lm()` picks the best line?
+- turn a weighted sum into a probability of kudzu, and find where the model's decision boundary is?
+- explain how lasso and ridge rein in a model's weights, and read which predictors a lasso keeps?
+- tell when rows come in groups, and say what a mixed-effects model estimates for them?
+- decide whether a linear or logistic model fits a problem, and name its main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
+
 **If you remember only a few things from this module:**
 
 - Machine learning learns a rule from examples. Supervised learning has the answers; unsupervised learning doesn't.
-- `lm()` picks the line with the smallest total of squared misses -- nothing more mysterious than that.
+- `lm()` picks the line with the smallest total of squared misses. Nothing more mysterious than that.
 - Logistic regression is a weighted sum turned into a probability. Its decision boundary is always a straight line.
 - Lasso and ridge rein in weights when there are many predictors; lasso can drop predictors entirely.
 
@@ -5992,38 +6195,76 @@ quiz_question_server(input, output, session, "m9_limit_quiz", module_number = 9,
   wrong_random = list(correct = FALSE, message = "The answer isn't random: the storm lands in the leaves for the biggest storms on record, and gets their average flow.")
 ))
 
+quiz_question_server(input, output, session, "m9_boosting_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. Each round fits what's left over, and after enough rounds what's left over is mostly noise. Training error keeps falling while error on new data starts rising, so the number of rounds is chosen with held-out data."),
+  wrong_forget = list(correct = FALSE, message = "Boosting keeps every tree: the prediction is the first tree plus all the corrections. The risk is in what the later trees are fitting."),
+  wrong_straight = list(correct = FALSE, message = "More trees make the predictions more detailed, not straighter. Think about what the later trees are fitting once the real pattern is used up."),
+  wrong_more = list(correct = FALSE, message = "Falling training error isn't the same as a better model. Once the real pattern is captured, later trees start fitting noise.")
+))
+
 sketch_exercise_server(input, output, session, "ml_tree_split", "module9_tree_split", "tutor_accordion_m9_1", ML_SPECS$tree_split)
 sketch_exercise_server(input, output, session, "ml_forest", "module9_forest_vote", "tutor_accordion_m9_2", ML_SPECS$forest)
+guided_steps_server(input, output, session, "m9_tree_steps", ML_GUIDED$tree)
+guided_steps_server(input, output, session, "m9_forest_steps", ML_GUIDED$forest)
+guided_steps_server(input, output, session, "m9_boosting_steps", ML_GUIDED$boosting)
+guided_steps_server(input, output, session, "m9_importance_steps", ML_GUIDED$importance)
+guided_steps_server(input, output, session, "m9_when_steps", ML_GUIDED$when9)
 ```
 
 ## Module 9: Decision trees
 
-A **decision tree** predicts by asking a series of yes/no questions: "Is summer greenness above 0.6?" "If so, is winter greenness below 0.5?" Each question is a **split**, and each final answer is a **leaf**.
+::: {.lesson-goal}
+**By the end of this module:** I can follow a decision tree to a prediction and find its best first split by hand, explain how random forests and boosting combine many trees, and read which variables a model relies on without mistaking that for cause.
 
-How does it choose a split? It tries every possible question -- every column, every cutoff -- and picks the one that leaves each side **as pure as possible** (mostly one class). Then it does the same thing inside each side, and so on.
+**This topic:** I can count the mistakes a split leaves, and pick the split a decision tree would choose.
+:::
 
-The pixels below show kudzu's signature: green in summer, bare in winter (the leaves die back).
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- **Supervised learning** learns from examples that come with the answer, like pixels labeled kudzu or not. ([Welcome to machine learning](#module-8-welcome-to-machine-learning))
+- Kudzu pixels are described by numbers such as summer and winter greenness: kudzu is green in summer and bare in winter. ([Welcome to machine learning](#module-8-welcome-to-machine-learning))
+- Logistic regression can only split yes from no with one straight line. ([Yes-or-no outcomes](#module-8-yes-or-no-outcomes-logistic-regression))
+- A model has to be judged on data it didn't learn from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+:::
+
+A **decision tree** predicts by asking a series of yes/no questions: "Is summer greenness above 0.6?" "If so, is winter greenness below 0.5?" Unlike a straight line, a series of questions can carve the data into boxes of any shape.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+### How it works
+
+- Each question is a **split**: one column and one cutoff, like "summer greenness above 0.6?"
+- Each final answer is a **leaf**. A leaf predicts whichever class most of its training pixels belong to.
+- To choose a split, the tree tries **every** column and **every** cutoff, and keeps the one that leaves each side **as pure as possible** (mostly one class).
+- An easy way to measure that: count the **mistakes**. Each side predicts the class it has more of, so its mistakes are the **smaller** of its two counts.
+- Then it does the same thing again inside each side, and so on.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-Eight pixels, split with an up-and-down line at summer greenness 0.5:
+**Task:** eight pixels, split with an up-and-down line at summer greenness 0.5. How many mistakes does it leave?
 
 | side | kudzu | not kudzu | the side predicts | mistakes on this side |
 |---|---|---|---|---|
 | left of the line | 0 | 3 | not kudzu | 0 |
 | right of the line | 4 | 1 | kudzu | 1 |
 
-Each side predicts whichever class it has more of, so the mistakes on a side are the **smaller** of its two counts. Total: 0 + 1 = **1 mistake**.
-
-For a second split: look only inside the side that still has a mistake. Say that one not-kudzu pixel on the right is the only one with winter greenness above 0.6. Then a side-to-side line at winter 0.6, drawn only on the right side, separates it from the 4 kudzu, leaving **0 mistakes**.
-
-In the exercise, try both directions and several positions. Count carefully for every one you try.
+1. **Left side:** 3 not kudzu and 0 kudzu, so it predicts not kudzu, with 0 mistakes.
+2. **Right side:** 4 kudzu and 1 not kudzu, so it predicts kudzu. The 1 not-kudzu pixel is a mistake.
+3. **Total:** 0 + 1 = **1 mistake**.
+4. **A second split:** say that one not-kudzu pixel is the only one on the right with winter greenness above 0.6. A side-to-side line at winter 0.6, drawn only on the right side, separates it from the 4 kudzu, leaving **0 mistakes**.
 :::
 
-### Practice: find the best first split
+### Try it together
 
-Choose a direction for your split line, click to place it, then count each side. Your goal is the split with the fewest mistakes.
+```{r, echo=FALSE}
+guided_steps_ui("m9_tree_steps", ML_GUIDED$tree)
+```
+
+### Your turn: find the best first split
+
+Choose a direction for your split line, click to place it, then count each side. Your goal is the split with the fewest mistakes. Try both directions and several positions, and count carefully for every one you try.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_tree_split", ML_SPECS$tree_split)
@@ -6054,17 +6295,27 @@ ml_module_chat(9, "a")
 
 ## Module 9: Random forests
 
-A single tree is **unstable**: change a few training rows and you may get a very different tree. A **random forest** grows hundreds of trees, each a little different, and lets them **vote**:
+::: {.lesson-goal}
+**Goal:** I can trace a pixel through several trees, count the forest's vote, and work out the out-of-bag error.
+:::
+
+A single tree is **unstable**: change a few training rows and you may get a very different tree. A **random forest** grows hundreds of trees, each a little different, and lets them **vote**.
+
+### How it works
 
 - Each tree trains on a random sample of the rows, drawn *with replacement* (a **bootstrap** sample). Some rows get picked twice; about a third are left out.
 - At each split, each tree only considers a random handful of the columns.
+- To predict, run the pixel down **every** tree. Each tree votes for the leaf it lands in, and the forest goes with the **majority**.
+- The rows a tree didn't train on are its **out-of-bag** rows. Grade each training row using only the trees that never saw it. The share it gets wrong is the **out-of-bag error**, an honest error estimate you get for free.
 
-The rows a tree didn't train on are its **out-of-bag** rows. Grade each row using only the trees that never saw it, and you get an honest error estimate for free.
+```{r, echo=FALSE, fig.width=9, fig.height=4.2}
+ml_show(ml_viz_forest_trees(), 9)
+```
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-**Tracing.** Pixel R has summer greenness 0.40 and winter greenness 0.20. Start at the top of each tree and answer each question with R's numbers:
+**Tracing.** Pixel R has summer greenness 0.40 and winter greenness 0.20. Start at the top of each tree above and answer each question with R's numbers:
 
 - Tree 1: Summer > 0.6? **No**, so R lands in the *Not kudzu* leaf. Vote 0.
 - Tree 2: Winter < 0.5? **Yes**. Summer > 0.5? **No**, so *Not kudzu*. Vote 0.
@@ -6083,7 +6334,15 @@ Two votes to one: the forest says **not kudzu** (0).
 Row G has only one tree left to vote, so that tree decides. One row of three is wrong, so the **out-of-bag error** is 1 / 3 = 0.33.
 :::
 
-### Practice: trace a pixel and check the vote
+### Try it together
+
+Use the three trees in the picture above.
+
+```{r, echo=FALSE}
+guided_steps_ui("m9_forest_steps", ML_GUIDED$forest)
+```
+
+### Your turn: trace a pixel and check the vote
 
 First trace pixel P (summer 0.75, winter 0.40) down each tree, and click the leaf it lands in. Then fill in the votes, and do the out-of-bag check for four training rows.
 
@@ -6110,7 +6369,18 @@ ml_module_chat(9, "b")
 
 ## Module 9: Gradient boosting
 
-**Gradient boosting** also uses many trees, but builds them **in sequence**: each new small tree is fit to what the trees before it still get wrong. **XGBoost** is a popular, fast version.
+::: {.lesson-goal}
+**Goal:** I can explain how boosting builds trees in a chain, each one fixing what the trees before it still get wrong.
+:::
+
+**Gradient boosting** also uses many trees, but builds them **in sequence** instead of independently. **XGBoost** (short for *extreme gradient boosting*) is a popular, fast version.
+
+### How it works
+
+1. The first tree makes a rough prediction, often just the average.
+2. Work out each row's **leftover miss**: real value minus the prediction so far.
+3. Fit a small tree to those **leftovers**, and add its predictions to the running total.
+4. Repeat. Each new tree fixes some of what's still wrong.
 
 ```{r, echo=FALSE, fig.width=8, fig.height=3.6}
 ml_show(ml_viz_boosting())
@@ -6121,25 +6391,82 @@ Compared with a random forest:
 - **Forest:** many independent trees, averaged. Hard to overfit by adding more trees. Works well with little tuning.
 - **Boosting:** trees in a chain, each fixing the last. Often a little more accurate, but it has more settings to tune, and too many rounds will overfit.
 
+### Watch it done
+
+::: {.worked-example}
+**Task:** three sites really have values 10, 20 and 30. Run two rounds of boosting.
+
+1. **Tree 1** predicts the average, 20, for every site.
+2. **Leftovers:** 10 - 20 = -10, 20 - 20 = 0, 30 - 20 = 10.
+3. **Tree 2** is fit to the leftovers, and predicts -8, 0 and 8.
+4. **Running total:** 20 + (-8) = 12, 20 + 0 = 20, 20 + 8 = 28. Closer to 10, 20 and 30.
+5. **New leftovers:** -2, 0 and 2. Tree 3 would be fit to these.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m9_boosting_steps", ML_GUIDED$boosting)
+```
+
+### Your turn: too many rounds
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_boosting_quiz", "A boosting model keeps adding trees for thousands of rounds. Its error on the training data keeps falling. What's the main risk?", c(
+  "It starts fitting the noise in the training data, and does worse on new data" = "correct",
+  "It forgets what the first trees learned" = "wrong_forget",
+  "Its predictions become straight lines" = "wrong_straight",
+  "None: more rounds always helps" = "wrong_more"
+))
+```
+
 ```{r, echo=FALSE}
 ml_module_chat(9, "c")
 ```
 
 ## Module 9: Which variables matter?
 
-**Variable importance** asks which columns the model leans on. One common way: shuffle one column so it's useless, and measure how much accuracy drops.
+::: {.lesson-goal}
+**Goal:** I can read variable importance and SHAP values, and explain why a variable being important doesn't mean it's a cause.
+:::
+
+Forests and boosting are hard to read directly: hundreds of trees, thousands of splits. Two tools show what the model relies on.
+
+### How it works
+
+**Variable importance** asks which columns the model leans on. One common way: shuffle one column so it's useless, and measure how much accuracy drops. A big drop means the model relied on that column.
 
 ```{r, echo=FALSE, fig.width=7, fig.height=3.8}
 ml_show(ml_viz_importance(), 7)
 ```
 
-**SHAP values** explain **one prediction** at a time: starting from the average prediction, how much did each column push this pixel's score up or down?
+**SHAP values** (short for *SHapley Additive exPlanations*, after the economist Lloyd Shapley) explain **one prediction** at a time: starting from the average prediction, how much did each column push this pixel's score up or down?
 
 ```{r, echo=FALSE, fig.width=8, fig.height=4}
 ml_show(ml_viz_shap())
 ```
 
 One sentence to remember: **importance is not cause.** A column is important when it helps predict, whatever the reason.
+
+### Watch it done
+
+::: {.worked-example}
+**Importance.** A kudzu model is right 0.90 of the time.
+
+1. Shuffle **summer greenness**: accuracy falls to 0.69, a drop of 0.90 - 0.69 = **0.21**.
+2. Shuffle **slope**: accuracy is 0.89, a drop of only **0.01**.
+3. So the model leans heavily on summer greenness and hardly at all on slope.
+
+**SHAP.** For the pixel in the SHAP plot: start at the average, 0.30. Summer greenness adds 0.32, winter greenness adds 0.25, elevation takes away 0.05, and distance to road adds 0.06. Total: 0.30 + 0.32 + 0.25 - 0.05 + 0.06 = **0.88**.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m9_importance_steps", ML_GUIDED$importance)
+```
+
+### Your turn: important, but why?
 
 ```{r, echo=FALSE}
 quiz_question_ui("m9_importance_quiz", "In a kudzu model, 'distance to road' has high importance. What can you conclude?", c(
@@ -6156,6 +6483,14 @@ ml_module_chat(9, "d")
 
 ## Module 9: When to use it, and when not
 
+::: {.lesson-goal}
+**Goal:** I can decide whether a tree-based model fits a problem, and name its main limitations.
+:::
+
+Trees, forests and boosting are some of the most reliable tools for tables of data, but they have one big blind spot.
+
+### How it works
+
 **Good data for trees, forests and boosting:**
 
 - **Tables** with many columns, mixing numbers and categories.
@@ -6169,6 +6504,25 @@ ml_module_chat(9, "d")
 - Predictions come in **steps**, not smooth curves.
 - A single tree is **unstable**; a forest is stable but much harder to read.
 - Importance can be **split between correlated columns**, so a useful column can look unimportant.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a team has a table of 3,000 wetland sites, with 25 columns mixing numbers (elevation, rainfall) and categories (soil type), and whether a rare frog was found. The frog only shows up where it's wet **and** not too cold. They want to predict which unsurveyed sites in the same region might have it.
+
+1. **Is it a table?** Yes, with numbers and categories mixed.
+2. **Do the relationships bend or interact?** Yes: wet **and** not too cold is an interaction, which trees find on their own.
+3. **Will it predict beyond what it has seen?** No: the new sites are in the same region, with similar conditions.
+4. **Decision:** a random forest or boosting fits well.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m9_when_steps", ML_GUIDED$when9)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m9_data_quiz", "Which of these is the best fit for a random forest?", c(
@@ -6193,6 +6547,20 @@ ml_module_chat(9, "e")
 ```
 
 ## Module 9: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can follow a decision tree to a prediction and find its best first split by hand, explain how random forests and boosting combine many trees, and read which variables a model relies on without mistaking that for cause.
+
+**Check yourself.** Can you:
+
+- count the mistakes a split leaves, and pick the split a decision tree would choose?
+- trace a pixel through several trees, count the forest's vote, and work out the out-of-bag error?
+- explain how boosting builds trees in a chain, each one fixing what's still wrong?
+- read variable importance and SHAP values, and explain why important doesn't mean cause?
+- decide whether a tree-based model fits a problem, and name its main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
 
 **If you remember only a few things from this module:**
 
