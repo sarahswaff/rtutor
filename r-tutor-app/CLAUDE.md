@@ -80,7 +80,7 @@ r-tutor-app/
   computed live from exercise_attempts. Dashboard mastery queries should read from this view,
   never a hand-maintained status column.
 
-## Curriculum (7 modules, finalized -- do not reorganize without reason)
+## Curriculum (Modules 1-7 finalized; ML Modules 8-15 being built -- see below)
 1. **Introduction** -- install R/RStudio, panes, working directory. DONE, but see "Current
    status" below -- the install section was substantively rewritten from a passive fact-list
    into an actual guided step-by-step walkthrough and hasn't been re-verified live in a
@@ -114,6 +114,32 @@ r-tutor-app/
    behind `progressive`/`allow_skip` (see the gotcha noted where it's built, in
    `tutorials/course.Rmd` just above `## Module 7: Extra Practice`). One shared, always-on
    tutor chat for the whole module (not per-question).
+
+8-15. **Machine learning** (added 2026-12-03, BUILT, still being reviewed; final order
+   relative to Module 6/7 undecided -- currently appended after Module 7). Source: the app
+   owner's ML methods teaching-order draft (not in the repo; awaiting advisor approval).
+   Grouped by how the models work: 8 Models that weigh and add (lm, logistic, lasso/ridge,
+   mixed effects), 9 Models that ask yes/no questions (trees, forests/OOB, boosting,
+   importance/SHAP), 10 Neural networks: how they learn (forward pass, gradient descent, the
+   "climbing car" local-optimum demo, training curves), 11 Neural networks for images (sepia
+   as one layer, lm() to learn the recipe, convolution, U-Net/YOLO, diffusion), 12 Neural
+   networks for sequences (leaky-bucket LSTM, attention, forecasting), 13 Data as points in
+   space (embeddings, nearest neighbors, PCA, k-means, change detection), 14 Training and
+   validation (overfitting, CV, leakage, spatial/temporal validation, field-learning loop),
+   15 Evaluating a classifier (confusion matrix, precision/recall/cutoff, calibration,
+   ROC/AUC). Each model module (8-13) has "what data it suits" + limitations + a data-use
+   quiz + a limitation quiz. 17 graded **draw-and-compute exercises** (16 drawing + 1 code):
+   the student clicks on a plot (place a line, toggle nodes/leaves/pixels, sketch a curve)
+   AND fills a hand-calculation table, graded together. Some are "predict first": the table
+   stays hidden until the drawing is locked in. Every topic ends with a module-wide tutor
+   chat (unlogged, `ml_module_system_prompt()`), plus the usual per-exercise tutor.
+   Code: `R/ml_modules.R` (all data, plots and graders, one `ML_SPECS$<name>` per exercise;
+   look-only visuals `ml_viz_*()`; the climbing car `ml_mountain_*()`), the generic
+   machinery in `R/tutor_utils.R` (`sketch_exercise_ui()`/`sketch_exercise_server()`,
+   documented there), and `R/test_ml_modules.R` (run it after touching any grader: every
+   exercise's correct state must pass, empty and wrong states fail, plots build).
+   Scope change: this reverses the earlier "advanced modeling is out of scope" line below,
+   at the app owner's request.
 
 A capstone pipeline assessment exists but is explicitly OUT of scope for the tutorial itself
 -- Module 6 teaches the vocabulary to interpret one's output, not how to build one. A
@@ -1264,7 +1290,24 @@ future module:
     a wrong quiz answer keeps things locked and the right one unlocks; the 5th failed
     attempt unlocks; a pass unlocks; progress survives a reload. The Module 1 welcome tells
     students how it works.
-21. Remaining:
+21. DONE (2026-12-03, NOT deployed): **machine learning Modules 8-15** -- see
+    "Curriculum" above for what's in them. Still to do before they go live:
+   - **Progress gating is switched off locally** with `COURSE_GATE_FROM_MODULE=off` in the
+     local `.Renviron` (`gate_applies_to_module()` in `R/tutor_utils.R`): unset = every
+     module gated (what production runs), `off` = none, a number N = only modules >= N.
+     Re-enable it BACKWARD: set N to 15, check the gates in Module 15 work, then 14, and so
+     on down to 1, then remove the line. That way no one has to finish the whole course to
+     test the last modules' gates.
+   - **`migrations/2026-12-03_ml_modules.sql` is written but NOT applied.** Applying it
+     changes every live student's progress banner (get_student_progress() counts all
+     `exercises` rows), so apply it when the ML modules deploy. Until it's applied, the ML
+     exercise tutor chats can't start and ML attempts aren't logged (module-wide chats work).
+   - Deploy: `deploy/course/` must also get `R/ml_modules.R` (flattened like the other R
+     files, with `course.Rmd`'s `source("../R/ml_modules.R")` path adjusted the same way);
+     then rebuild the dashboard catalogs with `R/build_course_catalog.R`.
+   - Decide the ML modules' order relative to Modules 6-7, and get advisor sign-off on the
+     methods list.
+22. Remaining:
    - **Redeploy BOTH Connect Cloud apps** for the 2026-10-22 activity/quiz logging and the
      rebuilt dashboard (see "Instructor dashboard" above): `deploy/course/` (until then the
      live course logs neither active time nor quiz answers) and `deploy/instructor_dashboard/`.

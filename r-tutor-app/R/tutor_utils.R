@@ -32,6 +32,8 @@ You have been given: the exercise's objective, the student's submitted code, the
 
 Never claim to have run the student's code or seen output you weren't given.
 
+Some exercises (the machine learning modules) aren't R code: the student draws on a plot (clicks points, a line, or selects items) and fills in a hand-calculation table. For those, the submission you're given is a description of what they drew and entered. Everything above still applies -- guide them toward the idea and the calculation, and don't hand over the specific numbers, positions, or selections that would complete it. In place of R's built-in datasets, use small made-up numbers that differ from the exercise's for any worked example.
+
 If the student directly asks for the exact answer or completed code, briefly decline, and then give the most help currently appropriate given the guidance above -- don't just refuse with nothing else.
 
 When you're opening up a new problem or the student seems stuck on where to go next, end with one concrete next step -- often a targeted, specific question (never yes/no, never generic filler like 'what do you think is wrong?'), but a direct suggestion works too. In an ongoing back-and-forth where the student is already actively working through something, respond naturally to what they said rather than forcing a fresh call-to-action onto every message.
@@ -89,6 +91,13 @@ build_context_message <- function(con, student_id, exercise_id) {
 
   if (nrow(latest) == 0) {
     submission_summary <- "The student has not submitted anything for this exercise yet."
+  } else if (startsWith(latest$submitted_code[1], "[drawing exercise")) {
+    submission_summary <- paste0(
+      "The student's most recent submission (a drawing plus hand calculations, described in words -- not R code):\n",
+      latest$submitted_code[1], "\n",
+      "Automated grader result: ", if (latest$passed[1]) "PASSED" else "FAILED", "\n",
+      "Grader feedback message: ", latest$gradethis_message[1]
+    )
   } else {
     submission_summary <- paste0(
       "The student's most recent submission:\n```r\n", latest$submitted_code[1], "\n```\n",
@@ -325,6 +334,30 @@ activity_tracker_server <- function(input, session, flush_every_secs = 120) {
 #' gate_load_student(), called right after login.
 GATE_UNLOCK_AFTER_FAILS <- 5
 
+#' Which modules the progress block applies to, from the COURSE_GATE_FROM_MODULE
+#' environment variable:
+#'   unset or empty -> every module (the default, and what the live app uses)
+#'   "off"          -> no module (for building/checking content locally)
+#'   a number N     -> only modules N and later
+#' Meant to be set only in the local .Renviron while content is being built,
+#' then lowered one module at a time (last module first) to re-check each
+#' module's blocks without clicking through the whole course, and finally
+#' removed. Never set it on the deployed Connect Cloud content item.
+gate_applies_to_module <- function(module_number) {
+  setting <- trimws(Sys.getenv("COURSE_GATE_FROM_MODULE", ""))
+  if (identical(setting, "")) return(TRUE)
+  if (identical(tolower(setting), "off")) return(FALSE)
+  from <- suppressWarnings(as.integer(setting))
+  if (is.na(from)) return(TRUE)
+  is.na(module_number) || module_number >= from
+}
+
+#' Module number from an exercise key such as "module8_best_line".
+gate_module_from_key <- function(exercise_key) {
+  m <- regmatches(exercise_key, regexpr("^module([0-9]+)_", exercise_key))
+  if (length(m) == 0) NA_integer_ else as.integer(gsub("[^0-9]", "", m))
+}
+
 gating_ui <- function(exempt_topic_prefixes = character(0)) {
   htmltools::tagList(
     htmltools::tags$style(htmltools::HTML("
@@ -414,13 +447,15 @@ gating_server <- function(input, session) {
   shiny::observeEvent(input$gate_ready, gate_send(session))
 }
 
-gate_register_quiz <- function(session, id) {
+gate_register_quiz <- function(session, id, module_number = NA) {
   gate <- session$userData$gate
+  if (!gate_applies_to_module(module_number)) return(invisible(NULL))
   if (!is.null(gate)) gate$quizzes <- union(gate$quizzes, id)
 }
 
 gate_register_exercise <- function(session, id, exercise_key, accordion_id) {
   gate <- session$userData$gate
+  if (!gate_applies_to_module(gate_module_from_key(exercise_key))) return(invisible(NULL))
   if (!is.null(gate)) gate$exercises[[id]] <- list(key = exercise_key, accordion = accordion_id)
 }
 
@@ -509,7 +544,7 @@ quiz_question_ui <- function(input_id, label, choices) {
 }
 
 quiz_question_server <- function(input, output, session, input_id, feedback, module_number = NA) {
-  gate_register_quiz(session, input_id)
+  gate_register_quiz(session, input_id, module_number)
   shiny::observeEvent(input[[paste0(input_id, "_submit")]], {
     shiny::req(input[[input_id]])
     choice_id <- input[[input_id]]
@@ -946,4 +981,327 @@ module_practice_server <- function(input, output, session, id, generators_by_mod
       )
     })
   })
+}
+
+# ---------------------------------------------------------------------------
+# Draw-and-compute exercises (Modules 8-15, machine learning)
+# ---------------------------------------------------------------------------
+#' A graded exercise built from a clickable plot plus hand-calculation
+#' tables, instead of a code box. Same plain-Shiny approach as exercise_ui():
+#' every input (plot click, numericInput cells, radio buttons, buttons) is
+#' declared statically, so it binds once at page load. Grading, attempt
+#' logging, the tutor auto-open on a failed attempt, and progress gating all
+#' work exactly like exercise_server(); the "submitted code" logged for the
+#' tutor is a plain-language description of what was drawn and entered
+#' (see sketch_describe()).
+#'
+#' Everything exercise-specific lives in one `spec` list (see R/ml_modules.R):
+#'   mode         "points" (each click adds a point), "toggle" (each click
+#'                selects/unselects the nearest of `candidates`), or "none"
+#'   max_points   for "points": keep only the most recent N clicks
+#'   snap_x       for "points": snap each click to the nearest of these x
+#'                values, replacing any earlier point at that x (sketching
+#'                one value per step)
+#'   candidates   for "toggle": data.frame(x, y, label)
+#'   toggle_radius  how close (as a share of the plot's width/height) a click
+#'                must be to a candidate to count; default 0.06
+#'   tables       list of list(caption = , data = data.frame); every NA cell
+#'                becomes a number box, every other cell is shown as given
+#'   choice       optional list(label = , choices = ) radio buttons
+#'   lock         TRUE for "predict first": the tables stay hidden until the
+#'                student locks in their drawing, and the drawing can't be
+#'                changed after that (Start Over unlocks)
+#'   lock_check   function(state) returning NULL, or a message if the drawing
+#'                isn't ready to lock yet
+#'   locked_message  shown after locking
+#'   render       function(state) -> ggplot; redrawn whenever the drawing or
+#'                a table cell changes
+#'   check        function(state) -> list(passed =, message =, summary =
+#'                [optional extra line for the tutor])
+#'   plot_width, plot_height  in pixels. The plot is a fixed size on
+#'                purpose: it then renders correctly even while its topic is
+#'                hidden (see unstick_hidden_outputs()).
+#' `state` is list(points = data.frame(x, y), selected = candidate row
+#' numbers, tables = list of numeric matrices (NA where nothing is entered,
+#' and for given cells), choice, locked, revealed (TRUE after the first
+#' submission), passed).
+sketch_cell_id <- function(id, k, i, j) sprintf("%s_t%d_%d_%d", id, k, i, j)
+
+sketch_tables_ui <- function(id, tables) {
+  if (length(tables) == 0) return(NULL)
+  htmltools::tagList(lapply(seq_along(tables), function(k) {
+    tb <- tables[[k]]
+    df <- tb$data
+    htmltools::tagList(
+      if (!is.null(tb$caption)) htmltools::tags$p(htmltools::tags$strong(tb$caption)),
+      htmltools::tags$table(
+        class = "table table-sm table-bordered sketch-table",
+        htmltools::tags$thead(htmltools::tags$tr(lapply(names(df), function(n) htmltools::tags$th(n)))),
+        htmltools::tags$tbody(lapply(seq_len(nrow(df)), function(i) {
+          htmltools::tags$tr(lapply(seq_len(ncol(df)), function(j) {
+            v <- df[[j]][i]
+            if (is.na(v)) {
+              htmltools::tags$td(shiny::numericInput(sketch_cell_id(id, k, i, j), NULL, value = NA, width = "105px"))
+            } else {
+              htmltools::tags$td(format(v))
+            }
+          }))
+        }))
+      )
+    )
+  }))
+}
+
+sketch_exercise_ui <- function(id, spec) {
+  has_plot <- !is.null(spec$render)
+  w <- if (is.null(spec$plot_width)) 600 else spec$plot_width
+  h <- if (is.null(spec$plot_height)) 360 else spec$plot_height
+  mode <- if (is.null(spec$mode)) "none" else spec$mode
+  answer_ui <- htmltools::tagList(
+    sketch_tables_ui(id, spec$tables),
+    if (!is.null(spec$choice)) {
+      shiny::radioButtons(paste0(id, "_choice"), spec$choice$label, choices = spec$choice$choices, selected = character(0))
+    }
+  )
+  htmltools::tagList(
+    htmltools::tags$style(htmltools::HTML(
+      ".sketch-table td, .sketch-table th { vertical-align: middle; padding: 4px 8px; }
+       .sketch-table .form-group { margin-bottom: 0; }
+       .sketch-plot { max-width: 100%; overflow-x: auto; }"
+    )),
+    if (has_plot) {
+      htmltools::tags$div(
+        class = "sketch-plot",
+        shiny::plotOutput(paste0(id, "_plot"), click = paste0(id, "_click"), width = paste0(w, "px"), height = paste0(h, "px"))
+      )
+    },
+    if (has_plot && mode != "none") shiny::actionButton(paste0(id, "_clear"), "Clear drawing", class = "btn btn-light btn-sm"),
+    if (isTRUE(spec$lock)) shiny::actionButton(paste0(id, "_lock"), "Lock in my prediction", class = "btn btn-secondary btn-sm"),
+    shiny::uiOutput(paste0(id, "_status")),
+    if (isTRUE(spec$lock)) shiny::conditionalPanel(sprintf("output['%s_locked']", id), answer_ui) else answer_ui,
+    htmltools::tags$div(
+      style = "margin-top: 8px;",
+      shiny::actionButton(paste0(id, "_submit"), "Submit Answer", class = "btn btn-primary btn-sm"),
+      shiny::actionButton(paste0(id, "_reset"), "Start Over", class = "btn btn-light btn-sm")
+    ),
+    shiny::uiOutput(paste0(id, "_feedback"))
+  )
+}
+
+#' Plain-language description of a sketch-exercise submission, stored as the
+#' attempt's "submitted code" so the tutor can see what the student did.
+sketch_describe <- function(spec, st, res) {
+  out <- "[drawing exercise -- what the student drew and entered, not R code]"
+  if (nrow(st$points) > 0) {
+    out <- c(out, paste0("Points the student clicked (x, y): ", paste(sprintf("(%.2f, %.2f)", st$points$x, st$points$y), collapse = ", ")))
+  }
+  if (identical(spec$mode, "toggle")) {
+    picked <- if (length(st$selected) > 0) paste(spec$candidates$label[st$selected], collapse = ", ") else "nothing"
+    out <- c(out, paste0("Items the student selected on the plot: ", picked))
+  }
+  if (!is.null(spec$choice)) {
+    lbl <- if (is.null(st$choice)) "nothing chosen" else names(spec$choice$choices)[spec$choice$choices == st$choice]
+    out <- c(out, paste0(spec$choice$label, " -> ", lbl))
+  }
+  if (!is.null(res$summary)) out <- c(out, res$summary)
+  for (k in seq_along(spec$tables)) {
+    df <- spec$tables[[k]]$data
+    m <- st$tables[[k]]
+    cells <- character(0)
+    for (i in seq_len(nrow(df))) for (j in seq_len(ncol(df))) {
+      if (is.na(df[[j]][i])) {
+        cells <- c(cells, sprintf("[%s | %s] = %s", format(df[[1]][i]), names(df)[j], if (is.na(m[i, j])) "(blank)" else format(m[i, j])))
+      }
+    }
+    cap <- if (is.null(spec$tables[[k]]$caption)) paste("Table", k) else spec$tables[[k]]$caption
+    out <- c(out, paste0(cap, ": ", paste(cells, collapse = "; ")))
+  }
+  paste(out, collapse = "\n")
+}
+
+sketch_exercise_server <- function(input, output, session, id, exercise_key, accordion_id, spec) {
+  gate_register_exercise(session, id, exercise_key, accordion_id)
+  mode <- if (is.null(spec$mode)) "none" else spec$mode
+  max_points <- if (is.null(spec$max_points)) Inf else spec$max_points
+  radius <- if (is.null(spec$toggle_radius)) 0.06 else spec$toggle_radius
+  w <- if (is.null(spec$plot_width)) 600 else spec$plot_width
+  h <- if (is.null(spec$plot_height)) 360 else spec$plot_height
+  empty_points <- data.frame(x = numeric(0), y = numeric(0))
+
+  pts <- shiny::reactiveVal(empty_points)
+  sel <- shiny::reactiveVal(integer(0))
+  locked <- shiny::reactiveVal(FALSE)
+  revealed <- shiny::reactiveVal(FALSE)
+  passed <- shiny::reactiveVal(FALSE)
+
+  read_tables <- function() {
+    lapply(seq_along(spec$tables), function(k) {
+      df <- spec$tables[[k]]$data
+      m <- matrix(NA_real_, nrow(df), ncol(df))
+      for (i in seq_len(nrow(df))) for (j in seq_len(ncol(df))) {
+        if (is.na(df[[j]][i])) {
+          v <- input[[sketch_cell_id(id, k, i, j)]]
+          m[i, j] <- if (is.numeric(v) && length(v) == 1) v else NA_real_
+        }
+      }
+      m
+    })
+  }
+  tables_live <- shiny::debounce(shiny::reactive(read_tables()), 400)
+
+  make_state <- function(tables) {
+    list(
+      points = pts(), selected = sel(), tables = tables,
+      choice = input[[paste0(id, "_choice")]],
+      locked = locked(), revealed = revealed(), passed = passed()
+    )
+  }
+
+  if (!is.null(spec$render)) {
+    output[[paste0(id, "_plot")]] <- shiny::renderPlot(spec$render(make_state(tables_live())), width = w, height = h)
+  }
+
+  output[[paste0(id, "_locked")]] <- shiny::reactive(locked())
+  shiny::outputOptions(output, paste0(id, "_locked"), suspendWhenHidden = FALSE)
+
+  shiny::observeEvent(input[[paste0(id, "_click")]], {
+    if (locked() || mode == "none") return()
+    cl <- input[[paste0(id, "_click")]]
+    if (is.null(cl$x) || is.null(cl$y)) return()
+    if (mode == "points") {
+      p <- pts()
+      x <- cl$x
+      if (!is.null(spec$snap_x)) {
+        x <- spec$snap_x[which.min(abs(spec$snap_x - x))]
+        p <- p[p$x != x, , drop = FALSE]
+      }
+      p <- rbind(p, data.frame(x = x, y = cl$y))
+      if (nrow(p) > max_points) p <- p[(nrow(p) - max_points + 1):nrow(p), , drop = FALSE]
+      if (!is.null(spec$snap_x)) p <- p[order(p$x), , drop = FALSE]
+      rownames(p) <- NULL
+      pts(p)
+    } else if (mode == "toggle") {
+      cand <- spec$candidates
+      d <- cl$domain
+      sx <- if (!is.null(d$right)) d$right - d$left else diff(range(cand$x))
+      sy <- if (!is.null(d$top)) d$top - d$bottom else diff(range(cand$y))
+      dist <- sqrt(((cand$x - cl$x) / sx)^2 + ((cand$y - cl$y) / sy)^2)
+      i <- which.min(dist)
+      if (length(i) == 1 && dist[i] <= radius) {
+        s <- sel()
+        sel(if (i %in% s) setdiff(s, i) else sort(c(s, i)))
+      }
+    }
+  })
+
+  shiny::observeEvent(input[[paste0(id, "_clear")]], {
+    if (locked()) return()
+    pts(empty_points)
+    sel(integer(0))
+  })
+
+  shiny::observeEvent(input[[paste0(id, "_lock")]], {
+    msg <- if (!is.null(spec$lock_check)) spec$lock_check(make_state(read_tables())) else NULL
+    if (!is.null(msg)) {
+      output[[paste0(id, "_status")]] <- shiny::renderUI(htmltools::tags$div(class = "alert alert-warning", msg))
+      return()
+    }
+    locked(TRUE)
+    output[[paste0(id, "_status")]] <- shiny::renderUI(htmltools::tags$div(
+      class = "alert alert-info",
+      if (is.null(spec$locked_message)) "Locked in. Now work through the table below." else spec$locked_message
+    ))
+  })
+
+  shiny::observeEvent(input[[paste0(id, "_reset")]], {
+    pts(empty_points)
+    sel(integer(0))
+    locked(FALSE)
+    revealed(FALSE)
+    passed(FALSE)
+    for (k in seq_along(spec$tables)) {
+      df <- spec$tables[[k]]$data
+      for (i in seq_len(nrow(df))) for (j in seq_len(ncol(df))) {
+        if (is.na(df[[j]][i])) shiny::updateNumericInput(session, sketch_cell_id(id, k, i, j), value = NA)
+      }
+    }
+    output[[paste0(id, "_status")]] <- shiny::renderUI(NULL)
+    output[[paste0(id, "_feedback")]] <- shiny::renderUI(NULL)
+  })
+
+  shiny::observeEvent(input[[paste0(id, "_submit")]], {
+    if (isTRUE(spec$lock) && !locked()) {
+      output[[paste0(id, "_feedback")]] <- shiny::renderUI(htmltools::tags$div(
+        class = "alert alert-warning",
+        "Make your prediction on the plot and click \"Lock in my prediction\" first -- the table appears after that."
+      ))
+      return()
+    }
+    st <- make_state(read_tables())
+    res <- spec$check(st)
+    revealed(TRUE)
+    if (isTRUE(res$passed)) passed(TRUE)
+
+    student_id <- session$userData$student_id
+    log_attempt_and_maybe_open_chat(exercise_key, student_id, sketch_describe(spec, st, res), isTRUE(res$passed), res$message, accordion_id, session)
+    unlocked_by_attempts <- FALSE
+    if (isTRUE(res$passed)) gate_complete(session, id) else unlocked_by_attempts <- gate_record_fail(session, id)
+
+    output[[paste0(id, "_feedback")]] <- shiny::renderUI({
+      htmltools::tagList(
+        htmltools::tags$div(class = if (isTRUE(res$passed)) "alert alert-success" else "alert alert-danger", res$message),
+        if (unlocked_by_attempts) {
+          htmltools::tags$div(
+            class = "alert alert-info",
+            "You've given this a real try, so you can move on now if you'd like. This exercise stays unfinished -- come back to it, or ask the tutor about it, any time."
+          )
+        }
+      )
+    })
+  })
+}
+
+#' The collapsed "Ask the Tutor" panel placed under every graded exercise.
+tutor_panel_ui <- function(accordion_id, chat_id) {
+  bslib::accordion(
+    id = accordion_id,
+    open = FALSE,
+    bslib::accordion_panel(
+      title = "Ask the Tutor",
+      shinychat::chat_ui(chat_id, placeholder = "Ask a question about this exercise...", greeting = TUTOR_CHAT_GREETING, allow_attachments = FALSE)
+    )
+  )
+}
+
+#' System prompt for the module-wide tutor chat in each machine learning
+#' module (Modules 8-15): concept questions about the module's methods, not
+#' tied to one graded exercise. `module_title` and `topics` are filled in
+#' per module so the tutor knows what the student is reading.
+ml_module_system_prompt <- function(module_title, topics) {
+  paste0(
+    "You are a patient, encouraging tutor in an introductory course on machine learning for environmental science, where students use R. ",
+    "The student is working through the module \"", module_title, "\", which covers: ", topics, ". ",
+    "The course uses two running examples: predicting stream flow at a gauge from rainfall, and mapping kudzu (an invasive vine) from satellite data, ",
+    "where each pixel is described by 64 numbers (an embedding from a geospatial foundation model).\n\n",
+    "Answer concept questions plainly and accurately, at the level of a student who is new to machine learning: what a method does, why it works, ",
+    "what kind of data it suits, and its limitations. Prefer small, concrete examples and plain words over jargon; define any term you use. ",
+    "Keep answers short -- a few sentences -- unless the student asks for more.\n\n",
+    "The module also has graded quizzes and drawing/hand-calculation exercises, each with its own tutor. If the student asks for the answer to one of those, ",
+    "don't give the specific answer, number, or choice; explain the underlying idea so they can work it out, and suggest the tutor panel under that exercise.\n\n",
+    "You cannot see the student's screen. If you need to know what they're looking at, ask them to describe it or paste it. Never claim to have run code or seen output you weren't given."
+  )
+}
+
+ML_MODULE_CHAT_GREETING <- "Hi! Ask me anything about this module's ideas -- what a method does, when to use it, or why something works the way it does."
+
+#' The collapsed module-wide tutor panel for a machine learning module.
+module_tutor_panel_ui <- function(accordion_id, chat_id) {
+  bslib::accordion(
+    id = accordion_id,
+    open = FALSE,
+    bslib::accordion_panel(
+      title = "Ask the tutor about this module",
+      shinychat::chat_ui(chat_id, placeholder = "Ask about anything in this module...", greeting = ML_MODULE_CHAT_GREETING, allow_attachments = FALSE)
+    )
+  )
 }

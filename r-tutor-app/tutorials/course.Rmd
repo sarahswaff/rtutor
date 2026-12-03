@@ -3392,3 +3392,1661 @@ module_practice_ui("module_practice", c(
   "Module 2" = "2", "Module 3" = "3", "Module 4" = "4", "Module 5" = "5", "Module 6" = "6"
 ))
 ```
+
+```{r setup-module8, context="setup", include=FALSE}
+# Machine learning modules (8-15). Everything exercise-specific -- data,
+# plots, graders -- lives in R/ml_modules.R; the draw-and-compute exercise
+# machinery is sketch_exercise_ui()/sketch_exercise_server() in
+# R/tutor_utils.R.
+source("../R/ml_modules.R")
+
+# Used by the "learn the sepia recipe" code exercise, whose code runs through
+# exercise_server()'s eval() -- see Module 4's setup note for why globalenv().
+sepia_pairs <- ML_SEPIA_PAIRS
+assign("sepia_pairs", sepia_pairs, envir = globalenv())
+
+# Every topic in Modules 8-15 ends with a collapsed module-wide tutor chat
+# (unlogged, concept questions). ids: tutor_chat_m<N>_<letter>, with a
+# matching tutor_accordion_m<N>_<letter>. lapply, not a for loop, so each
+# chat keeps its own id (wire_standalone_chat()'s arguments are lazy).
+ml_wire_module_chats <- function(module_number, letters_used, module_title, topics, input, output, session) {
+  prompt <- ml_module_system_prompt(module_title, topics)
+  invisible(lapply(letters_used, function(s) {
+    wire_standalone_chat(
+      sprintf("tutor_chat_m%d_%s", module_number, s), sprintf("tutor_accordion_m%d_%s", module_number, s),
+      "Ask the tutor about this module", prompt, ML_MODULE_CHAT_GREETING, input, output, session
+    )
+  }))
+}
+ml_module_chat <- function(module_number, s) {
+  module_tutor_panel_ui(sprintf("tutor_accordion_m%d_%s", module_number, s), sprintf("tutor_chat_m%d_%s", module_number, s))
+}
+```
+
+```{r, context="server"}
+# --- Module 8: tutor chats ------------------------------------------------
+wire_tutor_chat("module8_best_line", "tutor_chat_m8_1", "tutor_accordion_m8_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module8_logistic_boundary", "tutor_chat_m8_2", "tutor_accordion_m8_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(8, letters[1:7], "Models that weigh and add",
+  "what machine learning is; supervised, unsupervised and reinforcement learning; what lm() does (the line with the smallest total of squared misses); residuals; outliers; logistic regression and decision boundaries; lasso and ridge regularization; mixed-effects models for grouped data; when linear models fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 8: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m8_kinds_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right -- there are no answers to learn from, only the data itself, so this is unsupervised learning: finding structure without labels."),
+  wrong_supervised = list(correct = FALSE, message = "Supervised learning needs examples with the answer attached (this pixel IS kudzu). Here there are no labels at all."),
+  wrong_rl = list(correct = FALSE, message = "Reinforcement learning learns from trial, error and reward, like a program learning a game. Nothing here is acting or being rewarded.")
+))
+
+quiz_question_server(input, output, session, "m8_outlier_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right. A miss of 10 counts as 100 once squared, so lm() tilts the whole line to shrink that one square -- at the expense of every other point."),
+  wrong_ignore = list(correct = FALSE, message = "lm() never ignores a point. Look at the right panel: the line moved a lot."),
+  wrong_equal = list(correct = FALSE, message = "Squaring makes the opposite true: a big miss counts far more than a small one. A miss of 10 counts as 100, a miss of 1 counts as 1.")
+))
+
+quiz_question_server(input, output, session, "m8_lasso_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right. The lasso charges a price for every bit of weight, so a weak predictor's weight drops to exactly 0 and it leaves the model."),
+  wrong_grow = list(correct = FALSE, message = "Look at the plot: as the penalty grows, every line moves toward 0, not away from it."),
+  wrong_same = list(correct = FALSE, message = "Look at the plot again: the weights change a lot as the penalty grows, and the weak ones hit 0 first.")
+))
+
+quiz_question_server(input, output, session, "m8_data_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right: flow rising steadily with rain is close to a straight line, and the slope (extra flow per mm of rain) is a useful number in itself."),
+  wrong_hump = list(correct = FALSE, message = "Kudzu rising and then falling again with elevation is a hump. A single straight line (or one straight boundary) can't go up and then come back down."),
+  wrong_images = list(correct = FALSE, message = "Recognizing 30 species from photos depends on shapes and textures spread across many pixels -- far too tangled for a weighted sum of pixel values."),
+  wrong_unlabeled = list(correct = FALSE, message = "Linear and logistic regression are supervised: they need an outcome to predict. With no labels, there's nothing to fit the line to.")
+))
+
+quiz_question_server(input, output, session, "m8_limit_quiz", module_number = 8, list(
+  correct = list(correct = TRUE, message = "Right. Logistic regression's boundary is always one straight line, so it can't wrap around two separate corners."),
+  wrong_more_data = list(correct = FALSE, message = "More data of the same shape won't help: the problem is that one straight boundary can't separate this pattern, however many points you have."),
+  wrong_probability = list(correct = FALSE, message = "Logistic regression's probabilities always stay between 0 and 1 -- that's what the S-curve is for. The problem is the shape of the boundary."),
+  wrong_memorize = list(correct = FALSE, message = "With only two weights and an intercept, this model is far too simple to memorize anything. Its problem is the opposite: it's too rigid.")
+))
+
+sketch_exercise_server(input, output, session, "ml_best_line", "module8_best_line", "tutor_accordion_m8_1", ML_SPECS$best_line)
+sketch_exercise_server(input, output, session, "ml_logistic", "module8_logistic_boundary", "tutor_accordion_m8_2", ML_SPECS$logistic)
+```
+
+## Module 8: Welcome to machine learning
+
+This module starts the machine learning part of the course. **Machine learning** means learning a rule from examples instead of writing the rule by hand. You've already done it: `lm()` in Module 6 learned a slope from fish data.
+
+Two running examples come up again and again:
+
+- **The stream gauge.** Predict a stream's daily flow from rainfall.
+- **Kudzu.** Map an invasive vine from satellite data. Each 10 m pixel is described by **64 numbers**, an *embedding* from a geospatial foundation model (AlphaEarth). For now, think of them as 64 columns that summarize what a place looks like through the year. Module 13 explains what they are.
+
+There are three kinds of machine learning:
+
+- **Supervised learning** learns from examples that come with the answer: pixels a field crew labeled kudzu or not, days with measured flow. Most of this course is supervised.
+- **Unsupervised learning** has no answers. It looks for structure on its own, like groups of similar pixels.
+- **Reinforcement learning** learns by trial and error, collecting rewards. It's how game-playing programs learn, and part of how chatbots are tuned. This course only names it.
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_kinds_quiz", "You have the 64 numbers for a million pixels but no labels, and you want to find groups of places that look alike. Which kind of machine learning is that?", c(
+  "Supervised learning" = "wrong_supervised",
+  "Unsupervised learning" = "correct",
+  "Reinforcement learning" = "wrong_rl"
+))
+```
+
+The ML modules are grouped by **how the models work**: models that weigh and add (this module), models that ask yes/no questions, neural networks, and models that treat data as points in space. Then come two modules on checking a model honestly. Many exercises have you **draw on a plot and work numbers by hand** -- the same calculation the computer does, small enough to do yourself.
+
+Every topic ends with a tutor panel for questions about the module's ideas. Graded exercises have their own tutor, too.
+
+```{r, echo=FALSE}
+ml_module_chat(8, "a")
+```
+
+## Module 8: What lm() actually does
+
+Many people use `lm()` without knowing what it does. It's simpler than it looks. A straight line is just **two numbers**:
+
+```{r, echo=FALSE, fig.width=7, fig.height=4}
+ml_show(ml_viz_line_parts(), 7)
+```
+
+For each point, the **miss** (also called the *residual*) is how far the real value is from the line: real y minus predicted y. Some misses are positive and some negative, so `lm()` squares each one and adds them up. **`lm()` picks the line with the smallest total of squared misses.** That's all. (It's called *least squares*.)
+
+### Practice: beat lm() by hand
+
+Place a line on the plot by clicking two spots. Then fill in the table using **your** line's equation, shown under the plot. After you submit, red squares show each miss squared. Your goal: get your total within about 30% of the smallest total possible.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_best_line", ML_SPECS$best_line)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m8_1", "tutor_chat_m8_1")
+```
+
+Why can `lm()` always find the best line exactly? Hold the intercept fixed and try every slope: the total squared miss makes a single smooth bowl, with one lowest point.
+
+```{r, echo=FALSE, fig.width=7, fig.height=4}
+ml_show(ml_viz_bowl(), 7)
+```
+
+Remember that bowl. Many models in later modules have error surfaces with **side valleys**, where finding the best answer is much harder.
+
+Squaring has a side effect: one far-off point counts enormously.
+
+```{r, echo=FALSE, fig.width=8, fig.height=3.8}
+ml_show(ml_viz_outlier())
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_outlier_quiz", "Why does moving one point drag the whole line in the plot above?", c(
+  "lm() ignores unusual points, so the other points moved" = "wrong_ignore",
+  "Every miss counts the same, big or small" = "wrong_equal",
+  "Its miss is squared, so one big miss outweighs many small ones" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(8, "b")
+```
+
+## Module 8: Yes-or-no outcomes: logistic regression
+
+For a yes/no outcome (kudzu or not), **logistic regression** works the same way at first: multiply each input by a weight and add, giving a **score**. Then it squashes the score into a probability between 0 and 1 with an S-shaped curve:
+
+| score | -3 | -2 | -1 | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|---|---|---|
+| probability | 0.05 | 0.12 | 0.27 | 0.50 | 0.73 | 0.88 | 0.95 |
+
+A score of 0 is exactly on the fence: probability 0.5. Positive scores lean kudzu, negative scores lean not kudzu.
+
+### Practice: score pixels and draw the boundary
+
+A fitted model for kudzu from two bands is: **score = -4 + 2 × band 1 + 1 × band 2**. Fill in the table for the four numbered pixels, using the lookup table above for the probability. Then draw the model's **decision boundary** -- every spot where it's exactly on the fence -- by clicking two points on it.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_logistic", ML_SPECS$logistic)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m8_2", "tutor_chat_m8_2")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(8, "c")
+```
+
+## Module 8: Many predictors: lasso and ridge
+
+With 64 bands, or rain today plus rain on each of the last ten days, many predictors say nearly the same thing. A plain linear model then splits the credit among them almost at random, and the weights become large and unstable. It may also fit the training data's noise (*overfitting*, Module 14).
+
+**Regularization** fixes this by charging a penalty for large weights, so the model only keeps a big weight when it really earns it.
+
+- **Ridge** shrinks all the weights toward 0, but keeps every predictor.
+- **Lasso** shrinks them too, and drops the weakest to **exactly 0**, which removes them from the model.
+
+```{r, echo=FALSE, fig.width=8, fig.height=4.5}
+ml_show(ml_viz_lasso())
+```
+
+How strong should the penalty be? Too weak and the model overfits; too strong and it ignores real signal (*underfitting*). That's the **bias-variance trade-off**, and the usual answer is to try several penalties and keep the one that does best on held-out data (Module 14).
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_lasso_quiz", "In the plot above, what happens to a weak predictor's weight as the lasso penalty increases?", c(
+  "It shrinks to exactly 0, and the predictor drops out" = "correct",
+  "It grows, to make up for the penalty" = "wrong_grow",
+  "It stays about the same" = "wrong_same"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(8, "d")
+```
+
+## Module 8: Grouped data: mixed-effects models
+
+Data often comes in groups: several readings per gauge, many pixels per site. Rows from the same group are more alike than rows from different groups, which breaks the assumption that every row is independent.
+
+```{r, echo=FALSE, fig.width=7, fig.height=4.2}
+ml_show(ml_viz_mixed(), 7)
+```
+
+A **mixed-effects model** handles this: it estimates the effect shared by all groups (here, how much flow rises per mm of rain) and lets each group have its own offset. You only need the idea for now: if your rows come in groups, the model should know.
+
+```{r, echo=FALSE}
+ml_module_chat(8, "e")
+```
+
+## Module 8: When to use it, and when not
+
+Here's a linear model drawn as a diagram. Keep this picture in mind -- a neural network (Module 10) is many of these, stacked.
+
+```{r, echo=FALSE, fig.width=7, fig.height=3.8}
+ml_show(ml_viz_neuron(), 7)
+```
+
+**Good data for linear and logistic regression:**
+
+- The outcome rises or falls **steadily** with each predictor (or does after a transformation, like a log).
+- You want **interpretable** weights: "each extra mm of rain adds about 1.2 units of flow."
+- Small to medium data sets. With few parameters, these models don't need much data.
+
+**Limitations:**
+
+- **Straight lines only.** They can't bend, so humps, thresholds and interactions get missed unless you build them in by hand.
+- **Sensitive to outliers,** because misses are squared.
+- **Correlated predictors** make individual weights unstable (regularization helps).
+- **Assume rows are independent,** which grouped, spatial and time-series data often aren't.
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_data_quiz", "Which of these is the best fit for a linear model?", c(
+  "Predicting kudzu from elevation, when kudzu is common at middle elevations and rare at both low and high ones" = "wrong_hump",
+  "Telling 30 tree species apart from photos of their leaves" = "wrong_images",
+  "Finding groups of similar pixels when you have no labels" = "wrong_unlabeled",
+  "Predicting daily stream flow from that day's rainfall, where flow rises steadily with rain" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m8_limit_quiz", "A logistic regression for kudzu uses summer and winter greenness. On a plot of the two, kudzu pixels sit in the top-left corner AND the bottom-right corner, with non-kudzu in between. What goes wrong?", c(
+  "Nothing that more data wouldn't fix" = "wrong_more_data",
+  "One straight boundary can't separate kudzu in two opposite corners" = "correct",
+  "Its probabilities will go above 1" = "wrong_probability",
+  "It will memorize the training pixels" = "wrong_memorize"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(8, "f")
+```
+
+## Module 8: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- Machine learning learns a rule from examples. Supervised learning has the answers; unsupervised learning doesn't.
+- `lm()` picks the line with the smallest total of squared misses -- nothing more mysterious than that.
+- Logistic regression is a weighted sum turned into a probability. Its decision boundary is always a straight line.
+- Lasso and ridge rein in weights when there are many predictors; lasso can drop predictors entirely.
+
+```{r, echo=FALSE}
+ml_module_chat(8, "g")
+```
+
+```{r, context="server"}
+# --- Module 9: tutor chats ------------------------------------------------
+wire_tutor_chat("module9_tree_split", "tutor_chat_m9_1", "tutor_accordion_m9_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module9_forest_vote", "tutor_chat_m9_2", "tutor_accordion_m9_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(9, letters[1:6], "Models that ask yes/no questions",
+  "decision trees and how splits are chosen; greedy splitting; random forests, bootstrap samples, voting and out-of-bag error; gradient boosting and XGBoost; variable importance; SHAP values; importance is not cause; when tree models fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 9: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m9_greedy_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. A tree judges each split by how much it helps right now. Either first split alone leaves both sides half and half, so it looks useless, even though it's the first half of a perfect answer."),
+  wrong_depth = list(correct = FALSE, message = "Two splits are well within what a tree can do. The problem is choosing the first one: alone, it doesn't improve anything."),
+  wrong_noise = list(correct = FALSE, message = "These points are perfectly separable by two lines -- no noise in the way. The problem is how the tree picks its first split."),
+  wrong_diagonal = list(correct = FALSE, message = "The perfect answer here uses an up-and-down line and a side-to-side line, which trees can draw. The problem is the order.")
+))
+
+quiz_question_server(input, output, session, "m9_oob_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. Each row is only graded by trees that never saw it, so out-of-bag error works like a test set you got for free."),
+  wrong_all_trees = list(correct = FALSE, message = "That's the opposite of how it works: trees that trained on a row are left out of that row's vote."),
+  wrong_new_data = list(correct = FALSE, message = "No new data is collected -- the trick is in which trees are allowed to vote on each training row."),
+  wrong_train_error = list(correct = FALSE, message = "Training error would let every tree vote on rows it learned from, which makes the forest look better than it is.")
+))
+
+quiz_question_server(input, output, session, "m9_importance_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. Importance says what the model leans on, not why. Roads might spread kudzu, or roads and kudzu might both follow something else, like disturbed ground or past development."),
+  wrong_cause = list(correct = FALSE, message = "Importance only says the model uses that column to predict. Roads could be linked to kudzu for many reasons, and the model can't tell them apart."),
+  wrong_useless = list(correct = FALSE, message = "High importance means the opposite: shuffling that column hurt accuracy a lot, so the model depends on it."),
+  wrong_remove = list(correct = FALSE, message = "Removing it would likely make predictions worse, and wouldn't answer whether roads cause kudzu either.")
+))
+
+quiz_question_server(input, output, session, "m9_data_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. A table of many columns -- numbers and categories mixed, with relationships that bend and interact -- is exactly where tree models shine."),
+  wrong_extrapolate = list(correct = FALSE, message = "Trees can't predict beyond the range they've seen: every leaf's prediction is an average of training values. A storm far bigger than any on record is exactly where they fail."),
+  wrong_photo = list(correct = FALSE, message = "Trees treat each column on its own, with no idea which pixels are next to each other in a photo. Image models (Module 11) are built for that."),
+  wrong_unlabeled = list(correct = FALSE, message = "Trees and forests are supervised: each split is chosen using the labels. Without labels, there's nothing to split on.")
+))
+
+quiz_question_server(input, output, session, "m9_limit_quiz", module_number = 9, list(
+  correct = list(correct = TRUE, message = "Right. Every leaf predicts an average of training values, so the forest can't go past the biggest flows it saw. It will badly under-predict a record storm."),
+  wrong_extend = list(correct = FALSE, message = "That's what a straight line would do. Trees can't: each leaf predicts an average of the training rows that landed in it."),
+  wrong_error = list(correct = FALSE, message = "It will happily give an answer -- that's the danger. The answer just can't go beyond what it saw in training."),
+  wrong_random = list(correct = FALSE, message = "The answer isn't random: the storm lands in the leaves for the biggest storms on record, and gets their average flow.")
+))
+
+sketch_exercise_server(input, output, session, "ml_tree_split", "module9_tree_split", "tutor_accordion_m9_1", ML_SPECS$tree_split)
+sketch_exercise_server(input, output, session, "ml_forest", "module9_forest_vote", "tutor_accordion_m9_2", ML_SPECS$forest)
+```
+
+## Module 9: Decision trees
+
+A **decision tree** predicts by asking a series of yes/no questions: "Is summer greenness above 0.6?" "If so, is winter greenness below 0.5?" Each question is a **split**, and each final answer is a **leaf**.
+
+How does it choose a split? It tries every possible question -- every column, every cutoff -- and picks the one that leaves each side **as pure as possible** (mostly one class). Then it does the same thing inside each side, and so on.
+
+The pixels below show kudzu's signature: green in summer, bare in winter (the leaves die back).
+
+### Practice: find the best first split
+
+Choose a direction for your split line, click to place it, then count each side. Your goal is the split with the fewest mistakes.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_tree_split", ML_SPECS$tree_split)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m9_1", "tutor_chat_m9_1")
+```
+
+Choosing each split for what it does **right now** is called *greedy*. It's fast, but it can miss answers that need two steps:
+
+```{r, echo=FALSE, fig.width=6, fig.height=5}
+ml_show(ml_viz_checkerboard(), 6)
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_greedy_quiz", "In the checkerboard above, two splits together are perfect. Why might a tree never find them?", c(
+  "Either split alone doesn't improve anything, so it doesn't look worth choosing first" = "correct",
+  "Trees can only make one split" = "wrong_depth",
+  "The data are too noisy to separate" = "wrong_noise",
+  "Trees can only draw diagonal lines" = "wrong_diagonal"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(9, "a")
+```
+
+## Module 9: Random forests
+
+A single tree is **unstable**: change a few training rows and you may get a very different tree. A **random forest** grows hundreds of trees, each a little different, and lets them **vote**:
+
+- Each tree trains on a random sample of the rows, drawn *with replacement* (a **bootstrap** sample). Some rows get picked twice; about a third are left out.
+- At each split, each tree only considers a random handful of the columns.
+
+The rows a tree didn't train on are its **out-of-bag** rows. Grade each row using only the trees that never saw it, and you get an honest error estimate for free.
+
+### Practice: trace a pixel and check the vote
+
+First trace pixel P (summer 0.75, winter 0.40) down each tree, and click the leaf it lands in. Then fill in the votes, and do the out-of-bag check for four training rows.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_forest", ML_SPECS$forest)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m9_2", "tutor_chat_m9_2")
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_oob_quiz", "Why is out-of-bag error an honest estimate of how the forest will do on new data?", c(
+  "Every tree votes on every row, so nothing is left out" = "wrong_all_trees",
+  "The forest collects new data for testing" = "wrong_new_data",
+  "Each row is only judged by the trees that didn't train on it" = "correct",
+  "It's the same as the training error" = "wrong_train_error"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(9, "b")
+```
+
+## Module 9: Gradient boosting
+
+**Gradient boosting** also uses many trees, but builds them **in sequence**: each new small tree is fit to what the trees before it still get wrong. **XGBoost** is a popular, fast version.
+
+```{r, echo=FALSE, fig.width=8, fig.height=3.6}
+ml_show(ml_viz_boosting())
+```
+
+Compared with a random forest:
+
+- **Forest:** many independent trees, averaged. Hard to overfit by adding more trees. Works well with little tuning.
+- **Boosting:** trees in a chain, each fixing the last. Often a little more accurate, but it has more settings to tune, and too many rounds will overfit.
+
+```{r, echo=FALSE}
+ml_module_chat(9, "c")
+```
+
+## Module 9: Which variables matter?
+
+**Variable importance** asks which columns the model leans on. One common way: shuffle one column so it's useless, and measure how much accuracy drops.
+
+```{r, echo=FALSE, fig.width=7, fig.height=3.8}
+ml_show(ml_viz_importance(), 7)
+```
+
+**SHAP values** explain **one prediction** at a time: starting from the average prediction, how much did each column push this pixel's score up or down?
+
+```{r, echo=FALSE, fig.width=8, fig.height=4}
+ml_show(ml_viz_shap())
+```
+
+One sentence to remember: **importance is not cause.** A column is important when it helps predict, whatever the reason.
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_importance_quiz", "In a kudzu model, 'distance to road' has high importance. What can you conclude?", c(
+  "Roads cause kudzu to spread" = "wrong_cause",
+  "Distance to road is useless to the model" = "wrong_useless",
+  "You should remove it from the model" = "wrong_remove",
+  "The model leans on it to predict, but that doesn't show roads cause kudzu" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(9, "d")
+```
+
+## Module 9: When to use it, and when not
+
+**Good data for trees, forests and boosting:**
+
+- **Tables** with many columns, mixing numbers and categories.
+- Relationships that **bend, have thresholds, or interact** ("kudzu only where it's low AND sunny"). Trees find these without being told.
+- Messy predictors: no need to rescale columns, and an odd predictor value just lands on one side of a split.
+- Forests and boosting are among the most reliable choices for tabular data.
+
+**Limitations:**
+
+- **Can't extrapolate.** Each leaf predicts an average of training values, so predictions stop at the edge of what the model has seen.
+- Predictions come in **steps**, not smooth curves.
+- A single tree is **unstable**; a forest is stable but much harder to read.
+- Importance can be **split between correlated columns**, so a useful column can look unimportant.
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_data_quiz", "Which of these is the best fit for a random forest?", c(
+  "Predicting flow for a storm far bigger than any in the training record" = "wrong_extrapolate",
+  "Predicting kudzu from a table of 64 band values, elevation, slope and land-cover type" = "correct",
+  "Recognizing kudzu patches from the shapes they make in a raw photo" = "wrong_photo",
+  "Grouping pixels when you have no labels" = "wrong_unlabeled"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m9_limit_quiz", "A random forest predicting stream flow was trained on storms of up to 80 mm of rain. A 150 mm storm arrives. What will the forest most likely predict?", c(
+  "Roughly double the flow of an 80 mm storm, extending the trend" = "wrong_extend",
+  "It will stop with an error" = "wrong_error",
+  "About the same flow as for the biggest storms it trained on" = "correct",
+  "A random flow" = "wrong_random"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(9, "e")
+```
+
+## Module 9: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- A decision tree is a series of yes/no questions, each chosen greedily to make the two sides as pure as possible.
+- A random forest is many varied trees voting. Out-of-bag error is its free, honest test.
+- Boosting builds trees in a chain, each fixing the last one's mistakes.
+- Importance tells you what a model uses, not what causes what. And trees can't predict beyond what they've seen.
+
+```{r, echo=FALSE}
+ml_module_chat(9, "f")
+```
+
+```{r, context="server"}
+# --- Module 10: tutor chats -----------------------------------------------
+wire_tutor_chat("module10_forward_pass", "tutor_chat_m10_1", "tutor_accordion_m10_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module10_gradient_descent", "tutor_chat_m10_2", "tutor_accordion_m10_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(10, letters[1:6], "Neural networks: how they learn",
+  "neurons as weighted sums; layers; the ReLU activation and why networks need it; the forward pass; loss; gradient descent and the step size (learning rate); local optima, illustrated by a car climbing a mountain with side hills; random restarts; training curves, epochs and early stopping; when neural networks fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 10: quizzes, exercises and the climbing car ------------------
+quiz_question_server(input, output, session, "m10_mountain_quiz", module_number = 10, list(
+  correct = list(correct = TRUE, message = "Right. The car only ever looks one step around itself, so from a bad start it can't see the real top. Starting from many spots and keeping the best finish is the usual fix -- try the checkbox."),
+  wrong_smaller = list(correct = FALSE, message = "Try it on the plot: smaller steps make the car even more likely to stop on the first little hill it meets."),
+  wrong_longer = list(correct = FALSE, message = "The car has already stopped: from where it is, neither direction goes up. More time doesn't change that."),
+  wrong_nothing = list(correct = FALSE, message = "Look at the plot: the gold triangle is much higher than where the car stopped. Its answer is worse than the best one.")
+))
+
+quiz_question_server(input, output, session, "m10_curves_quiz", module_number = 10, list(
+  correct = list(correct = TRUE, message = "Right. Falling training error with rising validation error means the network is memorizing the training data. Keep the weights from the epoch where validation error was lowest."),
+  wrong_more = list(correct = FALSE, message = "More training would make it worse: the gap between training and validation error is the sign it's memorizing, not learning."),
+  wrong_good = list(correct = FALSE, message = "Training error alone can't tell you that. Validation error -- on data the network didn't learn from -- is going up."),
+  wrong_bug = list(correct = FALSE, message = "This pattern is normal, not a bug: it's what overfitting looks like over time.")
+))
+
+quiz_question_server(input, output, session, "m10_data_quiz", module_number = 10, list(
+  correct = list(correct = TRUE, message = "Right: lots of labeled examples and complex, tangled patterns are what neural networks need to beat simpler models."),
+  wrong_small = list(correct = FALSE, message = "40 rows is far too few for a network with many weights to learn from. A linear model or a small tree would do better and be easier to check."),
+  wrong_explain = list(correct = FALSE, message = "A network's thousands of weights don't give a simple 'this much per unit' answer. A linear model does exactly that."),
+  wrong_straight = list(correct = FALSE, message = "If the relationship really is a straight line, lm() finds it exactly, with no tuning. A network adds cost and risk for nothing.")
+))
+
+quiz_question_server(input, output, session, "m10_limit_quiz", module_number = 10, list(
+  correct = list(correct = TRUE, message = "Right. Training starts from random weights and walks downhill, and different starts can settle in different low spots -- like the car stopping on different hills."),
+  wrong_data = list(correct = FALSE, message = "The data were identical both times. The difference is in where training started."),
+  wrong_broken = list(correct = FALSE, message = "Nothing's broken -- this is normal for neural networks, and it's why people often train several times and compare."),
+  wrong_bowl = list(correct = FALSE, message = "If the error surface were one smooth bowl, every run would end in the same place, like lm(). Networks' error surfaces have many side valleys.")
+))
+
+sketch_exercise_server(input, output, session, "ml_forward_pass", "module10_forward_pass", "tutor_accordion_m10_1", ML_SPECS$forward_pass)
+sketch_exercise_server(input, output, session, "ml_gradient", "module10_gradient_descent", "tutor_accordion_m10_2", ML_SPECS$gradient)
+ml_mountain_server(input, output)
+```
+
+## Module 10: From one neuron to a network
+
+Remember the diagram of a linear model at the end of Module 8? Each input times a weight, all added up. That's one **neuron**. A **neural network** is layers of them: the outputs of one layer are the inputs to the next.
+
+There's one more ingredient. Between layers, each neuron passes its sum through an **activation**. The most common is **ReLU**: negative numbers become 0, positive numbers pass through unchanged.
+
+```{r, echo=FALSE, fig.width=6, fig.height=3.6}
+ml_show(ml_viz_relu(), 6)
+```
+
+Pushing inputs through the layers to get an output is the **forward pass**. Here's one neuron with made-up numbers: inputs 3 and 2, weights 1 and -2. Weighted sum: 3 × 1 + 2 × (-2) = -1. After ReLU: 0.
+
+### Practice: push numbers through a network
+
+This network has 2 inputs, 3 hidden neurons and 1 output. The weight on each arrow multiplies the value flowing along it. Fill in the tables, then click the hidden node(s) that ReLU switches off.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_forward_pass", ML_SPECS$forward_pass)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m10_1", "tutor_chat_m10_1")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(10, "a")
+```
+
+## Module 10: Learning means walking downhill
+
+Where do the weights come from? Training starts with **random** weights and adjusts them, over and over, to shrink the **loss** -- one number for how wrong the network is (for example, the total of squared misses from Module 8).
+
+To know which way to adjust a weight, training uses the **slope** of the loss: if raising the weight makes the loss go up, lower it, and the other way around. Each step:
+
+**new weight = weight - step size × slope**
+
+That's **gradient descent**. The step size (also called the *learning rate*) is a setting you choose.
+
+### Practice: take the steps yourself
+
+The loss for one weight is **(weight - 3)² + 1**, a bowl with its bottom at weight 3. Its slope at any weight is **2 × (weight - 3)**. Starting at weight 0, first **predict**: click where you think the weight will be after 4 steps with a step size of 0.25, and lock it in. Then work the steps out, for two different step sizes.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_gradient", ML_SPECS$gradient)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m10_2", "tutor_chat_m10_2")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(10, "b")
+```
+
+## Module 10: Getting stuck: the climbing car
+
+That bowl had one bottom. Real networks have millions of weights, and their loss has countless dips and bumps. A training run that only follows the slope can **settle in a dip that isn't the lowest one** -- a *local* optimum instead of the *global* one.
+
+Picture it upside down, as a car driving up a mountain where "higher" means "better model". The car can only see one step to each side. It drives toward whichever is higher, and stops when neither is.
+
+Move the starting spot and step size, and watch where the car ends up.
+
+```{r, echo=FALSE}
+htmltools::tagList(
+  htmltools::tags$div(
+    style = "display: flex; flex-wrap: wrap; gap: 24px; align-items: center;",
+    sliderInput("ml_mountain_start", "Starting position", min = 0, max = 12, value = 2, step = 0.5, width = "260px"),
+    sliderInput("ml_mountain_step", "Step size", min = 0.1, max = 2, value = 0.5, step = 0.1, width = "260px"),
+    checkboxInput("ml_mountain_restarts", "Start from 6 places and keep the best", value = FALSE)
+  ),
+  plotOutput("ml_mountain_plot", width = "640px", height = "380px")
+)
+```
+
+Things to try: start at 2, then at 6. Make the steps bigger. Then turn on several starts.
+
+```{r, echo=FALSE}
+quiz_question_ui("m10_mountain_quiz", "Starting at position 2 with a step size of 0.5, the car stops on a small hill. What's the most reliable fix?", c(
+  "Start from several different spots and keep the best result" = "correct",
+  "Make the steps smaller" = "wrong_smaller",
+  "Let the car keep driving longer from the same spot" = "wrong_longer",
+  "Nothing -- wherever it stops is the best answer" = "wrong_nothing"
+))
+```
+
+The same problem shows up across machine learning: a decision tree's greedy splits (Module 9), and k-means clustering (Module 13), can both stop at a good-but-not-best answer. Linear regression is the lucky exception: its bowl has one bottom, so `lm()` always finds it.
+
+```{r, echo=FALSE}
+ml_module_chat(10, "c")
+```
+
+## Module 10: Training curves
+
+One pass through all the training data is an **epoch**. During training, people track the loss on the training data **and** on held-out **validation** data after every epoch:
+
+```{r, echo=FALSE, fig.width=7.5, fig.height=4.2}
+ml_show(ml_viz_training_curves(), 7.5)
+```
+
+Training error almost always keeps falling. Validation error falls, then turns back up once the network starts memorizing. **Early stopping** keeps the weights from the epoch where validation error was lowest.
+
+```{r, echo=FALSE}
+quiz_question_ui("m10_curves_quiz", "Training error is still falling, but validation error has risen for the last 20 epochs. What's happening, and what should you do?", c(
+  "It needs more epochs to bring validation error down" = "wrong_more",
+  "Training error is falling, so the model is improving" = "wrong_good",
+  "There must be a bug in the validation data" = "wrong_bug",
+  "It's memorizing the training data -- use the weights from where validation error was lowest" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(10, "d")
+```
+
+## Module 10: When to use it, and when not
+
+**Good data for neural networks:**
+
+- **Lots** of labeled examples -- thousands at least, often millions.
+- Complex, tangled patterns: images, sequences, sound, text, or many interacting inputs.
+- Problems where accuracy matters more than a simple explanation.
+
+**Limitations:**
+
+- **Data-hungry.** On small tables, a linear model or a forest usually does as well or better.
+- **Many settings** to choose (layers, neurons, step size, epochs), and training can be slow and costly.
+- **Hard to explain.** Thousands of weights don't give a simple "this much per unit" answer.
+- **Training can get stuck** or land somewhere different each run, because it starts from random weights.
+- **Overfits** easily without validation data and early stopping.
+
+```{r, echo=FALSE}
+quiz_question_ui("m10_data_quiz", "Which of these is the best fit for a neural network?", c(
+  "Predicting flow at a new gauge with 40 days of data" = "wrong_small",
+  "Mapping kudzu from a million labeled pixels, where the pattern is complex" = "correct",
+  "Telling a land manager exactly how much each extra mm of rain adds to flow" = "wrong_explain",
+  "Fitting a relationship you already know is a straight line" = "wrong_straight"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m10_limit_quiz", "You train the same network twice on the same data and get noticeably different accuracy. What's the most likely reason?", c(
+  "Training starts from random weights and can settle in different low spots" = "correct",
+  "The data must have changed between runs" = "wrong_data",
+  "The network is broken" = "wrong_broken",
+  "Its loss is a single bowl, so this can't happen" = "wrong_bowl"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(10, "e")
+```
+
+## Module 10: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- A neural network is layers of weighted sums. ReLU, between the layers, is what lets it bend; without it, the whole network collapses to one straight-line model.
+- Training is gradient descent: nudge every weight against the slope of the loss, again and again. Too big a step bounces around; too small crawls.
+- Training can stop at a local optimum, like the car on a side hill. Several starts help.
+- Watch validation error, not just training error, and stop when it turns back up.
+
+```{r, echo=FALSE}
+ml_module_chat(10, "f")
+```
+
+```{r, context="server"}
+# --- Module 11: tutor chats -----------------------------------------------
+wire_tutor_chat("module11_sepia", "tutor_chat_m11_1", "tutor_accordion_m11_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module11_learn_sepia", "tutor_chat_m11_2", "tutor_accordion_m11_2", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module11_sliding_window", "tutor_chat_m11_3", "tutor_accordion_m11_3", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(11, letters[1:7], "Neural networks for images",
+  "images as grids of red/green/blue numbers; applying the same weights to every pixel (a sepia filter as one layer); learning weights from example pairs with lm(); convolution and sliding windows; edge detection; CNNs; U-Net (a label for every pixel) and YOLO (boxes around objects); diffusion models; when image models fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 11: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m11_conv_quiz", module_number = 11, list(
+  correct = list(correct = TRUE, message = "Right. The sepia recipe sees one pixel at a time. A window sees each pixel together with its neighbors, so it can respond to edges, textures and shapes."),
+  wrong_color = list(correct = FALSE, message = "Both work on color numbers. The difference is how many pixels each one looks at to make one output."),
+  wrong_faster = list(correct = FALSE, message = "A window is actually more work per pixel. What it gains is information about the neighbors."),
+  wrong_cap = list(correct = FALSE, message = "Capping at 255 is just a color-range rule. The real difference is which pixels each output depends on.")
+))
+
+quiz_question_server(input, output, session, "m11_unet_quiz", module_number = 11, list(
+  correct = list(correct = TRUE, message = "Right. U-Net labels every pixel, so you can add up the kudzu pixels to get area. A box would include lots of non-kudzu ground at its corners."),
+  wrong_yolo = list(correct = FALSE, message = "A box around a patch includes everything inside the rectangle -- not just the kudzu -- so its area overstates the patch."),
+  wrong_either = list(correct = FALSE, message = "They answer different questions. A box's area isn't the patch's area.")
+))
+
+quiz_question_server(input, output, session, "m11_data_quiz", module_number = 11, list(
+  correct = list(correct = TRUE, message = "Right: outlining patches in detailed photos depends on shapes and textures across neighboring pixels, which is what CNNs are built to see."),
+  wrong_table = list(correct = FALSE, message = "A table of rainfall totals has no image structure: no neighbors, no shapes. A linear model or forest fits it better."),
+  wrong_few = list(correct = FALSE, message = "Twelve labeled photos are far too few to train an image network from scratch."),
+  wrong_single = list(correct = FALSE, message = "A single number per gauge has no spatial pattern for a window to slide across.")
+))
+
+quiz_question_server(input, output, session, "m11_limit_quiz", module_number = 11, list(
+  correct = list(correct = TRUE, message = "Right. The network only learned what kudzu looks like in summer. Brown winter kudzu looks nothing like its training images, so it will likely miss it."),
+  wrong_fine = list(correct = FALSE, message = "A CNN only knows the kind of images it trained on. Winter kudzu looks completely different from summer kudzu."),
+  wrong_better = list(correct = FALSE, message = "Nothing in the network gets better at recognizing what it has never seen. Winter kudzu is new to it."),
+  wrong_error = list(correct = FALSE, message = "It will give an answer without complaint -- that's the danger. It just won't be a good one.")
+))
+
+sketch_exercise_server(input, output, session, "ml_sepia", "module11_sepia", "tutor_accordion_m11_1", ML_SPECS$sepia)
+exercise_server(
+  input, output, session, "ml_learn_sepia", "module11_learn_sepia", "tutor_accordion_m11_2",
+  starting_code = "model <- lm(FIXME, data = sepia_pairs)\ncoef(model)",
+  evaluate_fn = evaluate_learn_sepia_exercise
+)
+sketch_exercise_server(input, output, session, "ml_kernel", "module11_sliding_window", "tutor_accordion_m11_3", ML_SPECS$kernel)
+```
+
+## Module 11: A picture is a table of numbers
+
+To a computer, a color image is a grid of pixels, and each pixel is three numbers from 0 to 255: **red, green and blue**. (0, 0, 0) is black; (255, 255, 255) is white.
+
+A **sepia** filter gives a photo an old brownish look. Each pixel's new color is a weighted sum of its old red, green and blue, using this recipe:
+
+| new value | × R | × G | × B |
+|---|---|---|---|
+| new R | 0.393 | 0.769 | 0.189 |
+| new G | 0.349 | 0.686 | 0.168 |
+| new B | 0.272 | 0.534 | 0.131 |
+
+Then round to a whole number, and anything above 255 is **capped** at 255. For example, a gray pixel (100, 100, 100) gets new R = 39.3 + 76.9 + 18.9 = 135.1, so 135.
+
+### Practice: turn the picture sepia
+
+Work out the new color for three pixels by hand -- they'll appear in the "Your sepia" picture. Then, on the original picture, click every pixel whose new **red** value would go over 255 and get capped. (You can work these out, or reason about which colors are bright enough.)
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_sepia", ML_SPECS$sepia)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m11_1", "tutor_chat_m11_1")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(11, "a")
+```
+
+## Module 11: Learning the recipe
+
+You were *given* the sepia weights. A neural network has to **learn** its weights from examples. With a recipe this simple, you can do that with `lm()` from Module 8.
+
+`sepia_pairs` has 12 pixels' original colors and the red value a sepia filter gave them:
+
+```{r, echo=FALSE}
+head(ML_SEPIA_PAIRS)
+```
+
+### Practice: recover the weights
+
+Replace `FIXME` with a formula that predicts `new_R` from `R`, `G` and `B`. If you get it right, the coefficients will be the first row of the recipe.
+
+```{r, echo=FALSE}
+exercise_ui("ml_learn_sepia", "model <- lm(FIXME, data = sepia_pairs)\ncoef(model)")
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m11_2", "tutor_chat_m11_2")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(11, "b")
+```
+
+## Module 11: Looking at neighbors: convolution
+
+The sepia recipe looks at **one pixel at a time**. To find edges, textures or shapes, a model has to look at each pixel **together with its neighbors**.
+
+A **convolution** slides a small window of weights (say 3 × 3) across the image. At each position, it multiplies each of the 9 pixels under the window by the weight in the same position, and adds all 9 up. That sum is one pixel of the output.
+
+The window below has -1s on the left and 1s on the right: it gives a big number where pixels get brighter from left to right. For example, output row 1, column 1 uses the image's top-left 3 × 3 patch. Its rows give (-10 + 10) + (-10 + 10) + (-10 + 90) = 80.
+
+### Practice: slide the window
+
+Compute four output cells. Then click every output cell you predict will be a **strong edge** (150 or more).
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_kernel", ML_SPECS$kernel)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m11_3", "tutor_chat_m11_3")
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m11_conv_quiz", "What can a convolution window detect that the sepia recipe can't?", c(
+  "Colors" = "wrong_color",
+  "Nothing -- it's just faster" = "wrong_faster",
+  "Patterns that involve neighboring pixels, like edges" = "correct",
+  "Values above 255" = "wrong_cap"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(11, "c")
+```
+
+## Module 11: CNNs, U-Net and YOLO
+
+A **convolutional neural network (CNN)** stacks many windows in layers, with ReLU in between. Nobody chooses the window weights: they're **learned** by gradient descent, like any other weights. Early layers end up finding edges; later layers combine edges into textures and shapes.
+
+Two kinds of CNN answer two different questions:
+
+```{r, echo=FALSE, fig.width=8, fig.height=3.8}
+ml_show(ml_viz_unet_yolo())
+```
+
+- **U-Net** labels **every pixel**: this one kudzu, that one not. Good for mapping and measuring area.
+- **YOLO** ("you only look once") draws a **box** around each object it finds. Good for finding and counting things.
+
+```{r, echo=FALSE}
+quiz_question_ui("m11_unet_quiz", "You need the total area of kudzu in a county, from drone images. Which kind of output do you want?", c(
+  "U-Net: a label for every pixel" = "correct",
+  "YOLO: a box around each patch" = "wrong_yolo",
+  "Either -- they give the same area" = "wrong_either"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(11, "d")
+```
+
+## Module 11: Making new images: diffusion
+
+**Diffusion models** generate images. During training, a network sees images with a little noise added and learns to remove it. To make a new image, start from pure noise and remove a little at a time, over and over:
+
+```{r, echo=FALSE, fig.width=8, fig.height=2.8}
+ml_show(ml_viz_diffusion())
+```
+
+The same idea is behind most AI image generators.
+
+```{r, echo=FALSE}
+ml_module_chat(11, "e")
+```
+
+## Module 11: When to use it, and when not
+
+**Good data for image networks:**
+
+- Images and rasters where **spatial pattern** matters: shapes, textures, edges, what's next to what.
+- Many labeled images (or a pretrained network you can adapt with fewer).
+
+**Limitations:**
+
+- **Labels are expensive.** A U-Net needs examples where every pixel has been labeled.
+- **Only knows the images it trained on.** A different sensor, season, or lighting can break it.
+- Training is **slow and costly**, and the result is hard to explain.
+
+```{r, echo=FALSE}
+quiz_question_ui("m11_data_quiz", "Which of these is the best fit for a CNN?", c(
+  "Predicting flow from a table of daily rainfall totals" = "wrong_table",
+  "Outlining kudzu patches in thousands of high-resolution drone photos" = "correct",
+  "Learning to recognize kudzu from 12 labeled photos" = "wrong_few",
+  "Predicting one gauge's average flow from its watershed's area" = "wrong_single"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m11_limit_quiz", "A CNN trained on summer drone images of kudzu is used on winter images, when kudzu leaves are dead and brown. What's most likely?", c(
+  "It does fine -- the patches are in the same places" = "wrong_fine",
+  "It does better, because there's less green to confuse it" = "wrong_better",
+  "It does badly, because winter kudzu looks nothing like what it trained on" = "correct",
+  "It refuses to give an answer" = "wrong_error"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(11, "f")
+```
+
+## Module 11: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- An image is a grid of numbers. Applying the same weights to every pixel is one layer of a network.
+- Training means finding weights from examples -- you did it with `lm()`.
+- A convolution looks at each pixel with its neighbors. CNNs stack learned windows to find edges, then shapes.
+- U-Net labels every pixel; YOLO boxes objects. Both only know the kind of images they were trained on.
+
+```{r, echo=FALSE}
+ml_module_chat(11, "g")
+```
+
+```{r, context="server"}
+# --- Module 12: tutor chats -----------------------------------------------
+wire_tutor_chat("module12_bucket_memory", "tutor_chat_m12_1", "tutor_accordion_m12_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module12_attention", "tutor_chat_m12_2", "tutor_accordion_m12_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(12, letters[1:6], "Neural networks for sequences",
+  "why order matters in time series; lagged predictors; memory, illustrated with a leaky bucket; LSTMs and their forget and input gates; attention and transformers; foundation models; forecasting and growing uncertainty; when sequence models fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 12: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m12_lag_quiz", module_number = 12, list(
+  correct = list(correct = TRUE, message = "Right. If flow peaks two days after the rain, today's rain alone can't explain today's flow. The model needs the past: lagged rain columns, or a model with memory."),
+  wrong_fine = list(correct = FALSE, message = "Today's flow depends mostly on rain from two days ago, which this model never sees."),
+  wrong_more_rows = list(correct = FALSE, message = "More days of the same columns won't help: the information the model needs -- earlier rain -- isn't in any column."),
+  wrong_forest = list(correct = FALSE, message = "A forest given only today's rain has the same blind spot. The missing piece is the past, not the model type.")
+))
+
+quiz_question_server(input, output, session, "m12_data_quiz", module_number = 12, list(
+  correct = list(correct = TRUE, message = "Right: a long, ordered record where the past shapes the future is exactly what sequence models are for."),
+  wrong_single = list(correct = FALSE, message = "One image's 64 numbers per pixel have no time order to remember."),
+  wrong_fish = list(correct = FALSE, message = "Each fish is separate; there's no sequence where one fish's weight depends on the one before."),
+  wrong_short = list(correct = FALSE, message = "Ten days is far too short a record to train a sequence network.")
+))
+
+quiz_question_server(input, output, session, "m12_limit_quiz", module_number = 12, list(
+  correct = list(correct = TRUE, message = "Right. The model learned how the river behaved before the dam. After the change, its patterns no longer hold, and it has no way to know."),
+  wrong_adapts = list(correct = FALSE, message = "A trained model doesn't adapt on its own. It keeps applying what it learned from the old river until someone retrains it."),
+  wrong_better = list(correct = FALSE, message = "More years of the old river don't describe the new one. The relationship itself changed."),
+  wrong_memory = list(correct = FALSE, message = "Memory carries information within a sequence. It can't tell the model that the river itself changed.")
+))
+
+sketch_exercise_server(input, output, session, "ml_bucket", "module12_bucket_memory", "tutor_accordion_m12_1", ML_SPECS$bucket)
+sketch_exercise_server(input, output, session, "ml_attention", "module12_attention", "tutor_accordion_m12_2", ML_SPECS$attention)
+```
+
+## Module 12: Memory: the leaky bucket
+
+At a stream gauge, **order matters**: rain takes time to reach the stream, so today's flow depends on rain from earlier days. One way to handle that is **lagged predictors** -- extra columns for yesterday's rain, the day before's, and so on. Another is a model with **memory** that carries information from step to step.
+
+Picture the watershed as a leaky bucket. Each step, some of the stored water flows out, the rest is kept, and some of the new rain gets in.
+
+### Practice: run the bucket
+
+First **predict**: sketch the flow you expect at each time step (click above a step, at least 4 of them) and lock it in. Then fill in the table, one step at a time.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_bucket", ML_SPECS$bucket)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m12_1", "tutor_chat_m12_1")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(12, "a")
+```
+
+## Module 12: LSTM: a learned bucket
+
+An **LSTM** (long short-term memory) network carries a running memory from step to step, like your bucket's storage. **Gates** control it:
+
+- The **forget gate** decides how much of the memory to keep each step (your bucket kept half).
+- The **input gate** decides how much of the new input to let in (your bucket let half the rain in).
+
+In your bucket the gates were fixed at 0.5. In an LSTM they're **learned** from data, and they change with the input -- for example, letting more in during a storm.
+
+```{r, echo=FALSE}
+quiz_question_ui("m12_lag_quiz", "Flow at a gauge usually peaks two days after heavy rain. A model only gets today's rainfall as input. What happens?", c(
+  "It misses the delay -- it needs past rain, through lagged columns or memory" = "correct",
+  "It works fine, since rain drives flow" = "wrong_fine",
+  "It works fine with more days of data" = "wrong_more_rows",
+  "It works fine if you switch to a random forest" = "wrong_forest"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(12, "b")
+```
+
+## Module 12: Attention and transformers
+
+An LSTM passes memory along one step at a time, so information from long ago fades. **Attention** takes a different approach: to predict today, look back at **every** earlier step, score how relevant each one is, and take a weighted average.
+
+### Practice: compute attention by hand
+
+A model predicting today's flow gave these relevance scores to the last 5 days. Turn the scores into weights that add up to 1, compute the weighted average flow, and draw each weight as a bar.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_attention", ML_SPECS$attention)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m12_2", "tutor_chat_m12_2")
+```
+
+A **transformer** is a network built from attention layers. Transformers power large language models, and **foundation models** -- huge networks trained once on enormous data sets, then reused for many tasks. The 64 kudzu numbers come from one of these, trained on years of satellite imagery (Module 13).
+
+```{r, echo=FALSE}
+ml_module_chat(12, "c")
+```
+
+## Module 12: Forecasting
+
+Forecasting predicts the next steps of a sequence. To go several days out, a model often feeds its own predictions back in as inputs, so small errors **compound**:
+
+```{r, echo=FALSE, fig.width=7.5, fig.height=4}
+ml_show(ml_viz_forecast(), 7.5)
+```
+
+A good forecast always comes with its uncertainty, and that uncertainty grows the further ahead you look.
+
+```{r, echo=FALSE}
+ml_module_chat(12, "d")
+```
+
+## Module 12: When to use it, and when not
+
+**Good data for sequence models (LSTM, transformers):**
+
+- **Ordered** data where the past shapes what comes next: daily flow and rainfall, yearly imagery, text.
+- **Long** records -- years of daily data, not weeks.
+
+**Limitations:**
+
+- **Need long records** to learn from; on short series, a simple model with lagged predictors often does as well.
+- **Errors compound** when forecasting many steps ahead.
+- **Assume the future behaves like the past.** A new dam, land-use change, or a shifting climate breaks the patterns they learned.
+- Slow to train and hard to explain.
+
+```{r, echo=FALSE}
+quiz_question_ui("m12_data_quiz", "Which of these is the best fit for an LSTM?", c(
+  "Classifying pixels from one image's 64 numbers" = "wrong_single",
+  "Predicting a fish's weight from its length" = "wrong_fish",
+  "Forecasting flow at a gauge installed ten days ago" = "wrong_short",
+  "Predicting tomorrow's flow from 20 years of daily rainfall and flow" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m12_limit_quiz", "An LSTM trained on 2000-2020 flow data is used to forecast flow in 2024, after a dam was built upstream in 2022. What's most likely?", c(
+  "It adapts to the dam automatically" = "wrong_adapts",
+  "Its forecasts are off, because it learned how the river behaved before the dam" = "correct",
+  "It does better, with 20 years to learn from" = "wrong_better",
+  "Its memory lets it account for the dam" = "wrong_memory"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(12, "e")
+```
+
+## Module 12: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- When order matters, a model needs the past: lagged columns, or memory.
+- An LSTM is a learned leaky bucket: gates decide what to keep and what to let in.
+- Attention scores every earlier step and takes a weighted average. Transformers are built from it.
+- Forecast uncertainty grows with distance, and every sequence model assumes the future behaves like the past.
+
+```{r, echo=FALSE}
+ml_module_chat(12, "f")
+```
+
+```{r, context="server"}
+# --- Module 13: tutor chats -----------------------------------------------
+wire_tutor_chat("module13_neighbors", "tutor_chat_m13_1", "tutor_accordion_m13_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module13_change_detection", "tutor_chat_m13_2", "tutor_accordion_m13_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(13, letters[1:6], "Data as points in space",
+  "embeddings (what the 64 numbers per pixel are, from a geospatial foundation model); distance between points; nearest-neighbor classification; PCA; partial least squares; k-means clustering and comparing clusters with labels; year-to-year change detection as distance moved; when these methods fit the data and their limitations",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 13: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m13_pca_quiz", module_number = 13, list(
+  correct = list(correct = TRUE, message = "Right. PC1 is a new direction -- a blend of both bands -- along which the points are most spread out. Here it captures most of what makes pixels different."),
+  wrong_band = list(correct = FALSE, message = "PC1 isn't either original band. Look at the arrow: it runs diagonally, mixing both."),
+  wrong_kudzu = list(correct = FALSE, message = "PCA never sees the labels. PC1 is where the pixels vary most, which may or may not be what separates kudzu."),
+  wrong_cluster = list(correct = FALSE, message = "PCA doesn't group points; it turns the axes. Grouping is what k-means does.")
+))
+
+quiz_question_server(input, output, session, "m13_kmeans_quiz", module_number = 13, list(
+  correct = list(correct = TRUE, message = "Right. k-means never saw the labels, so a close match means the embedding already sets kudzu apart. But a cluster is only 'pixels that look alike' -- checking it against labels is what tells you how good a map it would be."),
+  wrong_learned = list(correct = FALSE, message = "k-means never sees labels at all -- it only groups pixels by how close their numbers are."),
+  wrong_map = list(correct = FALSE, message = "Overlapping most of the kudzu isn't the same as matching it. The cluster also holds whatever else looks similar, and it may miss some kudzu."),
+  wrong_random = list(correct = FALSE, message = "Clusters aren't random: they group pixels with similar embeddings. That's why one can line up with kudzu.")
+))
+
+quiz_question_server(input, output, session, "m13_data_quiz", module_number = 13, list(
+  correct = list(correct = TRUE, message = "Right: searching for nearby points in the embedding is exactly what it's good at -- similar places sit close together."),
+  wrong_interpret = list(correct = FALSE, message = "Individual embedding numbers have no simple physical meaning. The model learned them; they only make sense together."),
+  wrong_cause = list(correct = FALSE, message = "A distance says how much a pixel changed, not what changed it. Someone still has to look."),
+  wrong_sequence = list(correct = FALSE, message = "Daily flow forecasting is a sequence problem, Module 12's territory.")
+))
+
+quiz_question_server(input, output, session, "m13_limit_quiz", module_number = 13, list(
+  correct = list(correct = TRUE, message = "Right. A big move means the place looks different, nothing more. New kudzu, a timber harvest, a fire, or even a cloudy year could all do it."),
+  wrong_kudzu = list(correct = FALSE, message = "Kudzu is only one of many things that would move a pixel's embedding. The distance can't tell them apart."),
+  wrong_error = list(correct = FALSE, message = "A big move is often real change. It just doesn't tell you what kind."),
+  wrong_nothing = list(correct = FALSE, message = "The pixel moved far, so the place does look different. The question is why.")
+))
+
+sketch_exercise_server(input, output, session, "ml_neighbors", "module13_neighbors", "tutor_accordion_m13_1", ML_SPECS$neighbors)
+sketch_exercise_server(input, output, session, "ml_change", "module13_change_detection", "tutor_accordion_m13_2", ML_SPECS$change)
+```
+
+## Module 13: Embeddings: what the 64 numbers are
+
+Since Module 8, kudzu pixels have been described by 64 numbers. Here's where they come from. A **geospatial foundation model** (AlphaEarth) was trained on years of satellite imagery from all over the world. For each 10 m pixel, it compresses a whole year of observations -- color, texture, how it changes through the seasons -- into **64 numbers**. That list is the pixel's **embedding**.
+
+No single number has a simple meaning. What matters is that **places that look alike get similar numbers**. So you can treat each pixel as a point in a 64-dimensional space, where nearby points are similar places.
+
+The **distance** between two points works just like on a map. With two numbers A and B:
+
+distance = √( (A₁ - A₂)² + (B₁ - B₂)² )
+
+For example, from (1, 1) to (4, 5): √(3² + 4²) = √25 = 5. With 64 numbers, it's the same formula with 64 squared differences.
+
+### Practice: nearest neighbors
+
+The simplest classifier: label a new pixel with the label most of its **nearest neighbors** have. Here's a 2-number version. Compute four distances, click the new pixel's 3 nearest neighbors, then choose its label.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_neighbors", ML_SPECS$neighbors)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m13_1", "tutor_chat_m13_1")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(13, "a")
+```
+
+## Module 13: Seeing 64 dimensions: PCA
+
+Nobody can picture 64 dimensions. **PCA** (principal component analysis) finds new axes that capture as much of the spread as possible: the first component (PC1) is the direction where points differ most, PC2 the next most, and so on. Plotting PC1 against PC2 gives a 2-D view of 64-D data.
+
+```{r, echo=FALSE, fig.width=6.5, fig.height=5}
+ml_show(ml_viz_pca(), 6.5)
+```
+
+PCA doesn't use labels. A close cousin, **partial least squares**, picks directions that capture the spread *and* help predict an outcome.
+
+```{r, echo=FALSE}
+quiz_question_ui("m13_pca_quiz", "In the plot above, what is PC1?", c(
+  "A new axis, blending both bands, along which the points differ most" = "correct",
+  "Band 1" = "wrong_band",
+  "The direction that best separates kudzu from not kudzu" = "wrong_kudzu",
+  "A group of similar points" = "wrong_cluster"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(13, "b")
+```
+
+## Module 13: Finding groups without labels: k-means
+
+**k-means** is unsupervised: it groups points without any labels. You choose how many groups, k. Then:
+
+1. Drop k center points at random.
+2. Assign every point to its nearest center.
+3. Move each center to the middle of its points.
+4. Repeat 2 and 3 until nothing changes.
+
+Like the car in Module 10, it can stop at a worse answer depending on where it starts:
+
+```{r, echo=FALSE, fig.width=8, fig.height=4}
+ml_show(ml_viz_kmeans())
+```
+
+A common check: run k-means on the embeddings (often after PCA), then compare the clusters with the kudzu labels.
+
+```{r, echo=FALSE}
+quiz_question_ui("m13_kmeans_quiz", "You run k-means with k = 3 on kudzu-area pixels. One cluster overlaps most of the labeled kudzu. What can you conclude?", c(
+  "k-means learned what kudzu is from the labels" = "wrong_learned",
+  "The cluster is a finished kudzu map" = "wrong_map",
+  "The embedding sets kudzu apart fairly well on its own, but the cluster still has to be checked against labels" = "correct",
+  "Nothing -- clusters are random" = "wrong_random"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(13, "c")
+```
+
+## Module 13: Change over time
+
+Embeddings exist for every year. If a place changes -- kudzu moves in, a forest is cut -- its embedding moves. So "did this place change between 2017 and 2025?" becomes "how far did its point move?"
+
+### Practice: map what changed
+
+Six pixels in a national forest. Compute how far each one's embedding moved from 2017 to 2025, then mark on the map every pixel that moved **more than 1.5**.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_change", ML_SPECS$change)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m13_2", "tutor_chat_m13_2")
+```
+
+```{r, echo=FALSE}
+ml_module_chat(13, "d")
+```
+
+## Module 13: When to use it, and when not
+
+**Good data for these methods:**
+
+- Many numbers per item that are **correlated** or hard to interpret one at a time, like embeddings. PCA condenses them; distances compare them.
+- **Similarity questions:** "find places like this one", nearest-neighbor labels, change between years.
+- **No labels yet:** k-means can suggest groups worth looking at.
+
+**Limitations:**
+
+- Distances only reflect **what the embedding captures**. If it doesn't encode what you care about, near and far mean little.
+- Individual embedding numbers **can't be interpreted** on their own.
+- k-means needs **k chosen** in advance, prefers round, similar-sized groups, and can get **stuck**.
+- A big change in the numbers says **something** changed, not what.
+
+```{r, echo=FALSE}
+quiz_question_ui("m13_data_quiz", "Which of these is the best use of pixel embeddings and distances?", c(
+  "Explaining what embedding number 37 means physically" = "wrong_interpret",
+  "Determining what caused a pixel to change" = "wrong_cause",
+  "Forecasting tomorrow's flow at a gauge" = "wrong_sequence",
+  "Finding other places that look like a confirmed kudzu site" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m13_limit_quiz", "A pixel's embedding moved a long way between 2017 and 2025. What do you know?", c(
+  "Kudzu has moved in" = "wrong_kudzu",
+  "The place looks different now -- but not why" = "correct",
+  "The data must be wrong" = "wrong_error",
+  "Nothing at all" = "wrong_nothing"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(13, "e")
+```
+
+## Module 13: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- An embedding turns each place into a point; similar places sit close together.
+- Nearest neighbors, k-means and change detection are all built on distance.
+- PCA finds the directions where the data varies most, so you can see it in 2-D.
+- Distance tells you how different, never why.
+
+```{r, echo=FALSE}
+ml_module_chat(13, "f")
+```
+
+```{r, context="server"}
+# --- Module 14: tutor chats -----------------------------------------------
+wire_tutor_chat("module14_overfit_curve", "tutor_chat_m14_1", "tutor_accordion_m14_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module14_spatial_blocks", "tutor_chat_m14_2", "tutor_accordion_m14_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(14, letters[1:6], "Training and validation",
+  "overfitting and underfitting; the bias-variance trade-off; training, validation and test sets; k-fold cross-validation; leakage (for example a random split giving AUC 1.0); spatial validation, block splits and leave-one-infestation-out; temporal validation; the field-learning loop (predict, inspect, relabel, refit); active learning",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 14: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m14_cv_quiz", module_number = 14, list(
+  correct = list(correct = TRUE, message = "Right. One split can be lucky or unlucky. Cross-validation tests on every row once and averages, so the estimate is steadier."),
+  wrong_more_data = list(correct = FALSE, message = "Cross-validation doesn't add data. It reuses the same rows, testing on each part in turn."),
+  wrong_better_model = list(correct = FALSE, message = "Cross-validation measures a model; it doesn't improve it. The model is the same whichever way you test it."),
+  wrong_no_test = list(correct = FALSE, message = "Every round still holds data out for testing -- just a different part each time.")
+))
+
+quiz_question_server(input, output, session, "m14_leakage_quiz", module_number = 14, list(
+  correct = list(correct = TRUE, message = "Right. A perfect score on real-world data is a red flag. Most likely the test pixels have near-twins in the training data, or a column quietly gives away the answer."),
+  wrong_great = list(correct = FALSE, message = "Real kudzu mapping is messy; a perfect score almost always means the test isn't really new data."),
+  wrong_more = list(correct = FALSE, message = "Training longer can't explain a perfect TEST score -- the test itself is the suspect."),
+  wrong_auc = list(correct = FALSE, message = "AUC isn't the problem: any measure would look perfect if the test data aren't really new.")
+))
+
+quiz_question_server(input, output, session, "m14_temporal_quiz", module_number = 14, list(
+  correct = list(correct = TRUE, message = "Right. You'll be predicting years the model hasn't seen, so test it that way: train on early years, test on later ones."),
+  wrong_random = list(correct = FALSE, message = "A random split mixes years, so the model trains on 2024 and is tested on 2023. In real use, it never gets to see the future."),
+  wrong_reverse = list(correct = FALSE, message = "Training on later years to predict earlier ones lets the model see the future -- the opposite of how you'll use it."),
+  wrong_all = list(correct = FALSE, message = "Testing on the same years you trained on only shows how well it memorized them.")
+))
+
+quiz_question_server(input, output, session, "m14_active_quiz", module_number = 14, list(
+  correct = list(correct = TRUE, message = "Right. Sites where the model is unsure are where a new label teaches it the most. That's the idea behind active learning."),
+  wrong_sure = list(correct = FALSE, message = "Confirming what the model is already sure about teaches it little."),
+  wrong_random = list(correct = FALSE, message = "Random sites help, but many will be easy cases. The model learns most from its uncertain ones."),
+  wrong_close = list(correct = FALSE, message = "Convenience gives you an easy field day, but those sites may all look alike to the model.")
+))
+
+sketch_exercise_server(input, output, session, "ml_overfit", "module14_overfit_curve", "tutor_accordion_m14_1", ML_SPECS$overfit)
+sketch_exercise_server(input, output, session, "ml_blocks", "module14_spatial_blocks", "tutor_accordion_m14_2", ML_SPECS$blocks)
+```
+
+## Module 14: Overfitting
+
+Every model in Modules 8-13 can be made more complex: more predictors, deeper trees, more layers. More complexity always fits the training data better. But past some point, the model starts fitting the training data's **noise**, and does worse on new data. That's **overfitting**. Too simple is **underfitting**. Finding the balance is the *bias-variance trade-off*.
+
+### Practice: predict the test curve
+
+The plot shows a model's training error as it gets more complex. First **predict**: sketch what you think its error on **new** data looks like, and lock it in. Then compare with the real test error.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_overfit", ML_SPECS$overfit)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m14_1", "tutor_chat_m14_1")
+```
+
+That's why data are usually split three ways:
+
+- **Training** data: the model learns from it.
+- **Validation** data: used to choose settings, like complexity or the lasso penalty.
+- **Test** data: kept aside until the very end, for one honest score.
+
+```{r, echo=FALSE}
+ml_module_chat(14, "a")
+```
+
+## Module 14: Cross-validation
+
+One train-test split can be lucky or unlucky. **k-fold cross-validation** splits the data into k parts and takes turns:
+
+```{r, echo=FALSE, fig.width=7, fig.height=3.6}
+ml_show(ml_viz_cv(), 7)
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m14_cv_quiz", "Why report the average score across 5 folds instead of a single train-test split?", c(
+  "It gives the model five times as much data" = "wrong_more_data",
+  "It makes the model itself better" = "wrong_better_model",
+  "One split might be lucky or unlucky; averaging over 5 tests every row once" = "correct",
+  "It means you don't need any test data" = "wrong_no_test"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(14, "b")
+```
+
+## Module 14: Leakage
+
+**Leakage** is when information from the test data sneaks into training, so the score looks better than the model really is. Common causes:
+
+- Test rows with **near-twins** in the training data (neighboring pixels, the same site, the same day).
+- A column that **gives away the answer** (for example, "treated for kudzu: yes").
+- Preparing the data (like scaling) using **all** rows, test rows included.
+
+```{r, echo=FALSE}
+quiz_question_ui("m14_leakage_quiz", "Your kudzu model scores a perfect AUC of 1.0 on a random 20% test split. What should you suspect first?", c(
+  "Leakage: test pixels have near-twins in training, or a column gives the answer away" = "correct",
+  "Nothing -- the model is excellent" = "wrong_great",
+  "It needs more training to be sure" = "wrong_more",
+  "AUC is the wrong measure" = "wrong_auc"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(14, "c")
+```
+
+## Module 14: Validating across space and time
+
+Pixels a few meters apart look almost the same. With a **random** split, every test pixel has a near-twin in the training data, which is a kind of leakage. A **spatial** split holds out whole areas instead -- for example, *leave one infestation out*: train on every kudzu patch but one, test on that one, and repeat.
+
+```{r, echo=FALSE, fig.width=8, fig.height=3.8}
+ml_show(ml_viz_splits())
+```
+
+### Practice: build an honest test set
+
+Click pixels to move them into the test set (about a third of them), so that **no test pixel is within 1 km of a training pixel**. Then compare random and block cross-validation scores from the same model.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_blocks", ML_SPECS$blocks)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m14_2", "tutor_chat_m14_2")
+```
+
+Time works the same way. A model that will predict future years should be tested on **later years than it trained on**: **temporal validation**.
+
+```{r, echo=FALSE}
+quiz_question_ui("m14_temporal_quiz", "You have kudzu labels for 2017-2025 and will use the model to map kudzu next year. How should you split the data to test it?", c(
+  "Split the rows randomly, ignoring year" = "wrong_random",
+  "Train on 2020-2025, test on 2017-2019" = "wrong_reverse",
+  "Train and test on all years" = "wrong_all",
+  "Train on 2017-2022, test on 2023-2025" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(14, "d")
+```
+
+## Module 14: The field-learning loop
+
+In practice, a model is never finished. The loop:
+
+1. **Predict:** map kudzu across the forest.
+2. **Inspect:** a crew visits some predicted sites.
+3. **Relabel:** record what they actually found, including the model's mistakes.
+4. **Refit:** retrain with the new labels, and repeat.
+
+The human in the loop is what keeps the model honest. **Active learning** is the idea of choosing which sites to visit so each new label teaches the model the most.
+
+```{r, echo=FALSE}
+quiz_question_ui("m14_active_quiz", "The crew has time to check 20 sites. Which ones will teach the model the most?", c(
+  "Sites where the model is most confident" = "wrong_sure",
+  "Sites where the model is least sure (scores near 0.5)" = "correct",
+  "20 sites chosen at random" = "wrong_random",
+  "The 20 sites closest to the road" = "wrong_close"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(14, "e")
+```
+
+## Module 14: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- Training error always improves with complexity. Only error on new data tells you when to stop.
+- Cross-validation averages over several splits for a steadier estimate.
+- A score that looks too good usually is: check for leakage.
+- Test the way the model will be used -- on new places (spatial) and later years (temporal).
+
+```{r, echo=FALSE}
+ml_module_chat(14, "f")
+```
+
+```{r, context="server"}
+# --- Module 15: tutor chats -----------------------------------------------
+wire_tutor_chat("module15_threshold", "tutor_chat_m15_1", "tutor_accordion_m15_1", "Ask the Tutor", input, output, session)
+wire_tutor_chat("module15_roc", "tutor_chat_m15_2", "tutor_accordion_m15_2", "Ask the Tutor", input, output, session)
+ml_wire_module_chats(15, letters[1:6], "Evaluating a classifier",
+  "the confusion matrix (true and false positives and negatives); accuracy; class imbalance; precision and recall; choosing a cutoff; scores versus calibrated probabilities; ROC curves and AUC; which measure to report",
+  input, output, session)
+```
+
+```{r, context="server"}
+# --- Module 15: quizzes and exercises -------------------------------------
+quiz_question_server(input, output, session, "m15_imbalance_quiz", module_number = 15, list(
+  correct = list(correct = TRUE, message = "Right: 98% accuracy, and it never finds a single kudzu pixel. With rare classes, accuracy hides the failure that matters."),
+  wrong_50 = list(correct = FALSE, message = "It's right on every non-kudzu pixel, which is 98% of them."),
+  wrong_2 = list(correct = FALSE, message = "That would be its score if it said 'kudzu' everywhere. Saying 'not kudzu' is right 98% of the time."),
+  wrong_useful = list(correct = FALSE, message = "Its accuracy is 98%, but it never finds kudzu, which was the whole point.")
+))
+
+quiz_question_server(input, output, session, "m15_metric_quiz", module_number = 15, list(
+  correct = list(correct = TRUE, message = "Right. Recall is the share of real kudzu you catch. When a miss is costly and a wasted trip is cheap, recall comes first."),
+  wrong_precision = list(correct = FALSE, message = "Precision is about not wasting trips -- here that's the cheap mistake. Missing a patch is the costly one."),
+  wrong_accuracy = list(correct = FALSE, message = "With kudzu rare, accuracy can be high while missing patches. It hides the mistake you care about."),
+  wrong_auc = list(correct = FALSE, message = "AUC summarizes every cutoff at once. To pick a cutoff for this job, focus on the mistake that matters.")
+))
+
+quiz_question_server(input, output, session, "m15_score_quiz", module_number = 15, list(
+  correct = list(correct = TRUE, message = "Right. A score ranks pixels, but it's only a true probability if the model is calibrated -- checked against how often kudzu really turns up at each score."),
+  wrong_70 = list(correct = FALSE, message = "Not necessarily: many models' scores rank well but aren't calibrated. A score of 0.7 might mean kudzu 50% or 90% of the time."),
+  wrong_meaningless = list(correct = FALSE, message = "Scores still rank pixels: a 0.7 is more likely kudzu than a 0.3. They just may not be exact probabilities."),
+  wrong_cutoff = list(correct = FALSE, message = "The cutoff decides what you flag. Whether 0.7 means a 70% chance is a separate question: calibration.")
+))
+
+quiz_question_server(input, output, session, "m15_auc_quiz", module_number = 15, list(
+  correct = list(correct = TRUE, message = "Right. AUC 0.5 means a random kudzu pixel is no more likely than a random non-kudzu pixel to get the higher score -- a coin flip."),
+  wrong_half = list(correct = FALSE, message = "AUC isn't accuracy. It's the chance a random kudzu pixel outscores a random non-kudzu pixel."),
+  wrong_good = list(correct = FALSE, message = "0.5 is the guessing line on the ROC plot. Good models are well above it."),
+  wrong_cutoff = list(correct = FALSE, message = "AUC covers all cutoffs at once; it doesn't depend on any one of them.")
+))
+
+sketch_exercise_server(input, output, session, "ml_threshold", "module15_threshold", "tutor_accordion_m15_1", ML_SPECS$threshold)
+sketch_exercise_server(input, output, session, "ml_roc", "module15_roc", "tutor_accordion_m15_2", ML_SPECS$roc)
+```
+
+## Module 15: The confusion matrix
+
+A kudzu classifier makes four kinds of call:
+
+| | model says kudzu | model says not kudzu |
+|---|---|---|
+| **really kudzu** | true positive (TP) | false negative (FN): a miss |
+| **really not kudzu** | false positive (FP): a false alarm | true negative (TN) |
+
+**Accuracy** is the share of calls that are right: (TP + TN) / all. It's easy to understand, and easy to be fooled by.
+
+```{r, echo=FALSE}
+quiz_question_ui("m15_imbalance_quiz", "Kudzu covers 2% of the pixels in a forest. A 'model' says 'not kudzu' for every pixel. What's its accuracy?", c(
+  "98% -- and it's useless" = "correct",
+  "50%" = "wrong_50",
+  "2%" = "wrong_2",
+  "98%, so it's a useful model" = "wrong_useful"
+))
+```
+
+When one class is rare (**class imbalance**), look at what happens to the rare class specifically.
+
+```{r, echo=FALSE}
+ml_module_chat(15, "a")
+```
+
+## Module 15: Precision, recall and the cutoff
+
+Two measures focus on kudzu:
+
+- **Precision** = TP / (TP + FP): of the sites you flag, what share really have kudzu? Low precision means wasted trips.
+- **Recall** = TP / (TP + FN): of the real kudzu, what share do you catch? Low recall means missed patches.
+
+Most classifiers output a **score**, and you choose a **cutoff**: flag everything at or above it. Moving the cutoff trades precision against recall.
+
+### Practice: choose a cutoff for the field crew
+
+A model scored 10 sites. The crew must catch **at least 4 of the 5 kudzu patches**, with as few wasted trips as possible. Click on the plot to set your cutoff, then fill in both tables.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_threshold", ML_SPECS$threshold)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m15_1", "tutor_chat_m15_1")
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m15_metric_quiz", "Early detection: missing a new kudzu patch is costly (it spreads), but visiting a site with no kudzu is cheap. Which measure matters most?", c(
+  "Precision" = "wrong_precision",
+  "Accuracy" = "wrong_accuracy",
+  "Recall" = "correct",
+  "AUC" = "wrong_auc"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(15, "b")
+```
+
+## Module 15: Scores vs. probabilities
+
+A model's score is often called a "probability", but it only is one if the model is **calibrated**: among all the pixels scored 0.7, about 70% really are kudzu. Many models -- random forests, boosted trees, neural networks -- produce scores that **rank** pixels well but aren't calibrated. Logistic regression usually comes close.
+
+If you need real probabilities (say, to estimate how many hectares are infested), check calibration on test data first.
+
+```{r, echo=FALSE}
+quiz_question_ui("m15_score_quiz", "A random forest gives a pixel a score of 0.7. What can you say?", c(
+  "There's exactly a 70% chance it's kudzu" = "wrong_70",
+  "Nothing -- scores are meaningless" = "wrong_meaningless",
+  "It's kudzu, because 0.7 is above the cutoff" = "wrong_cutoff",
+  "It ranks as more likely kudzu than lower-scored pixels; it's a 70% chance only if the model is calibrated" = "correct"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(15, "c")
+```
+
+## Module 15: ROC curves and AUC
+
+Each cutoff gives one pair of numbers:
+
+- **True positive rate (TPR)** = TP / all real kudzu. (The same as recall.)
+- **False positive rate (FPR)** = FP / all real non-kudzu.
+
+Plotting the pair for every cutoff gives the **ROC curve**. The **area under it (AUC)** sums up the model across all cutoffs.
+
+### Practice: draw the ROC curve
+
+Same 10 sites as the last exercise. Fill in the table for three cutoffs, then plot each cutoff's (FPR, TPR) point.
+
+```{r, echo=FALSE}
+sketch_exercise_ui("ml_roc", ML_SPECS$roc)
+```
+
+```{r, echo=FALSE}
+tutor_panel_ui("tutor_accordion_m15_2", "tutor_chat_m15_2")
+```
+
+```{r, echo=FALSE}
+quiz_question_ui("m15_auc_quiz", "A model has an AUC of 0.5. What does that mean?", c(
+  "It's right half the time at a 0.5 cutoff" = "wrong_half",
+  "It ranks kudzu no better than guessing" = "correct",
+  "It's a good model" = "wrong_good",
+  "Its best cutoff is 0.5" = "wrong_cutoff"
+))
+```
+
+```{r, echo=FALSE}
+ml_module_chat(15, "d")
+```
+
+## Module 15: Which number should you report?
+
+There's no single best measure. Ask what each mistake costs:
+
+- **AUC** to compare models' ranking ability, before choosing a cutoff.
+- **Recall** when misses are costly (early detection).
+- **Precision** when false alarms are costly (expensive treatment).
+- **Accuracy** only when the classes are roughly balanced and both mistakes cost about the same.
+
+And always say **how** the test data were split (Module 14): a great score on a leaky split means little.
+
+```{r, echo=FALSE}
+ml_module_chat(15, "e")
+```
+
+## Module 15: Wrapping up
+
+**If you remember only a few things from this module:**
+
+- With a rare class, accuracy can look great while the model misses everything that matters.
+- Precision is about false alarms; recall is about misses. The cutoff trades one for the other, and choosing it is a decision about costs.
+- A score ranks; it's only a probability if it's calibrated.
+- AUC is the chance a random positive outscores a random negative: 0.5 is guessing, 1 is perfect.
+
+```{r, echo=FALSE}
+ml_module_chat(15, "f")
+```
