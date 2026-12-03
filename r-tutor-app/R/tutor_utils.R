@@ -334,19 +334,28 @@ activity_tracker_server <- function(input, session, flush_every_secs = 120) {
 #' gate_load_student(), called right after login.
 GATE_UNLOCK_AFTER_FAILS <- 5
 
-#' Which modules the progress block applies to, from the COURSE_GATE_FROM_MODULE
-#' environment variable:
-#'   unset or empty -> every module (the default, and what the live app uses)
-#'   "off"          -> no module (for building/checking content locally)
-#'   a number N     -> only modules N and later
-#' Meant to be set only in the local .Renviron while content is being built,
-#' then lowered one module at a time (last module first) to re-check each
-#' module's blocks without clicking through the whole course, and finally
-#' removed. Never set it on the deployed Connect Cloud content item.
+#' Which modules the progress block applies to. The setting is
+#' GATE_FROM_MODULE below, unless the COURSE_GATE_FROM_MODULE environment
+#' variable is set (local .Renviron or the Connect Cloud content item), which
+#' wins. Either one takes:
+#'   "off"     -> no module is blocked
+#'   a number N -> only modules N and later are blocked
+#'   "all"     -> every module is blocked (normal running for a class)
+#' GATE_FROM_MODULE is "off" while the machine learning modules are being
+#' reviewed (2026-12), so anyone -- the app owner and other reviewers -- can
+#' move through the whole course freely, live app included. To turn blocking
+#' back on, work backward: set it to 15, check Module 15's blocks, then 14,
+#' and so on down to 1, then set it to "all". Setting the environment
+#' variable on Connect Cloud does this without a code change or redeploy
+#' (the content item only needs a restart).
+GATE_FROM_MODULE <- "off"
+
 gate_applies_to_module <- function(module_number) {
   setting <- trimws(Sys.getenv("COURSE_GATE_FROM_MODULE", ""))
-  if (identical(setting, "")) return(TRUE)
-  if (identical(tolower(setting), "off")) return(FALSE)
+  if (identical(setting, "")) setting <- GATE_FROM_MODULE
+  setting <- tolower(setting)
+  if (identical(setting, "off")) return(FALSE)
+  if (identical(setting, "all")) return(TRUE)
   from <- suppressWarnings(as.integer(setting))
   if (is.na(from)) return(TRUE)
   is.na(module_number) || module_number >= from

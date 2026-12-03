@@ -1292,12 +1292,15 @@ future module:
     students how it works.
 21. DONE (2026-12-03, committed; NOT deployed): **machine learning Modules 8-15** -- see
     "Curriculum" above for what's in them. Still to do before they go live:
-   - **Progress gating is switched off locally** with `COURSE_GATE_FROM_MODULE=off` in the
-     local `.Renviron` (`gate_applies_to_module()` in `R/tutor_utils.R`): unset = every
-     module gated (what production runs), `off` = none, a number N = only modules >= N.
-     Re-enable it BACKWARD: set N to 15, check the gates in Module 15 work, then 14, and so
-     on down to 1, then remove the line. That way no one has to finish the whole course to
-     test the last modules' gates.
+   - **Progress gating is OFF everywhere, live app included** (app owner's call, so they
+     and other reviewers can move through the course freely). Controlled by
+     `GATE_FROM_MODULE` in `R/tutor_utils.R` (currently `"off"`), overridden by the
+     `COURSE_GATE_FROM_MODULE` environment variable when set: `off`, a number N (only modules
+     >= N blocked), or `all`. To turn it back on, work BACKWARD: 15, check Module 15's blocks,
+     then 14, ... down to 1, then `all`. Setting the env var on the Connect Cloud content item
+     does this with only a restart, no redeploy. The local `.Renviron` also has
+     `COURSE_GATE_FROM_MODULE=off`. The Module 1 welcome still tells students the course
+     opens up as they go -- true again once gating is back on.
    - `migrations/2026-12-03_ml_modules.sql` was APPLIED to the live DB on 2026-12-03 (modules
      8-15, 17 exercises; 39 exercises total). Live students' progress banners now count the
      ML exercises even though the deployed course doesn't have them yet -- deploy soon.
