@@ -1432,3 +1432,248 @@ module_sidebar_ui <- function(titles) {
 })();
 ", jsonlite::toJSON(as.list(titles), auto_unbox = TRUE)))))
 }
+
+# --- Lesson template helpers -------------------------------------------------
+# Rebuilt topics follow one shape (see CLAUDE.md, "Lesson template"):
+# goal -> what it is -> how it works -> worked example ("Watch it done") ->
+# guided steps ("Try it together") -> the graded exercise ("Your turn").
+# lesson_styles_ui() goes once in course.Rmd's top tagList; the goal and
+# worked-example boxes are plain pandoc fenced divs (::: {.lesson-goal}).
+
+lesson_styles_ui <- function() {
+  htmltools::tagList(
+    htmltools::tags$style(htmltools::HTML("
+.lesson-goal { border-left: 4px solid #2e7d32; background: #eef7ee; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
+.worked-example { border-left: 4px solid #2166ac; background: #f3f7fb; padding: 10px 16px 4px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
+.worked-example table { background: white; }
+.guided-steps { border-left: 4px solid #b35806; background: #fdf6ee; padding: 10px 16px 2px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
+.guided-step { margin: 0 0 16px 0; }
+.guided-step .gs-num { font-weight: bold; color: #8c4a06; font-size: 0.9em; }
+.guided-step pre.gs-code { background: white; margin: 6px 0; }
+.guided-step .gs-blank { background: #ffe08a; padding: 0 4px; font-weight: bold; }
+.guided-step .gs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.guided-step .gs-row .form-group { margin: 0; }
+.guided-step .gs-row input[type=text] { font-family: monospace; width: 280px; }
+.guided-step .alert { margin: 8px 0 0 0; padding: 6px 12px; }
+.guided-step pre.gs-out { margin: 6px 0 0 0; background: white; }
+.hl-table { border-collapse: collapse; margin: 6px 0 4px 0; font-size: 0.9em; background: white; }
+.hl-table th, .hl-table td { border: 1px solid #ccc; padding: 2px 8px; }
+.hl-table .hl-keep { background: #dbeaf7; font-weight: 600; }
+.hl-table .hl-drop { color: #999; text-decoration: line-through; }
+.hl-caption { font-size: 0.85em; color: #555; margin: 0 0 14px 0; }
+.hl-table tr.hl-g1 td { background: #dbeaf7; }
+.hl-table tr.hl-g2 td { background: #fde3c8; }
+.hl-table tr.hl-gstart td { border-top: 3px solid #333; }
+")),
+    htmltools::tags$script(htmltools::HTML("
+(function() {
+  function reg() {
+    if (!(window.Shiny && Shiny.addCustomMessageHandler)) { setTimeout(reg, 50); return; }
+    Shiny.addCustomMessageHandler('gs_show', function(m) {
+      var el = document.getElementById(m.el);
+      if (el) el.style.display = '';
+    });
+    Shiny.addCustomMessageHandler('gs_done', function(m) {
+      var box = document.getElementById(m.box);
+      if (box) box.querySelectorAll('.gs-row input').forEach(function(i) {
+        if (i.type === 'radio') i.disabled = true; else i.readOnly = true;
+      });
+      (m.hide || []).forEach(function(id) { var b = document.getElementById(id); if (b) b.style.display = 'none'; });
+    });
+  }
+  reg();
+})();
+"))
+  )
+}
+
+#' A small data table with the rows and/or columns a dplyr verb keeps
+#' highlighted, and the rest grayed and struck through (so the picture
+#' doesn't rely on color alone). `keep_rows` is a logical vector or NULL
+#' (all rows); `keep_cols` is a character vector of column names or NULL.
+highlight_table_ui <- function(df, keep_rows = NULL, keep_cols = NULL, caption = NULL, groups = NULL) {
+  plain <- is.null(keep_rows) && is.null(keep_cols)
+  if (is.null(keep_rows)) keep_rows <- rep(TRUE, nrow(df))
+  keep_rows[is.na(keep_rows)] <- FALSE
+  col_kept <- if (is.null(keep_cols)) rep(TRUE, ncol(df)) else names(df) %in% keep_cols
+  cls <- function(kept) if (plain) NULL else if (kept) "hl-keep" else "hl-drop"
+  cell <- function(v) if (is.na(v)) "NA" else as.character(v)
+  # `groups` (one value per row, rows already sorted by it) shades each group
+  # in turn and draws a thick line where a new group starts, for group_by().
+  row_class <- function(i) {
+    if (is.null(groups)) return(NULL)
+    g <- match(groups[i], unique(groups))
+    paste0("hl-g", (g - 1) %% 2 + 1, if (i > 1 && groups[i] != groups[i - 1]) " hl-gstart")
+  }
+  header <- htmltools::tags$tr(lapply(seq_along(df), function(j) {
+    htmltools::tags$th(class = cls(col_kept[j]), names(df)[j])
+  }))
+  body <- lapply(seq_len(nrow(df)), function(i) {
+    htmltools::tags$tr(class = row_class(i), lapply(seq_along(df), function(j) {
+      htmltools::tags$td(class = cls(keep_rows[i] && col_kept[j]), cell(df[[j]][i]))
+    }))
+  })
+  htmltools::tagList(
+    htmltools::tags$table(class = "hl-table", htmltools::tags$thead(header), htmltools::tags$tbody(body)),
+    if (!is.null(caption)) htmltools::div(class = "hl-caption", caption)
+  )
+}
+
+#' "Try it together": a short run of small steps, shown one at a time, each
+#' checked as soon as the student answers. This is the guided middle stage
+#' between the worked example and the graded exercise, so it is low-stakes on
+#' purpose: not gated, not graded, not logged, and "Show me" appears after 2
+#' misses. Every input is declared statically and revealed with a custom
+#' message (see lesson_styles_ui()), never injected with renderUI() -- see
+#' quiz_question_ui() for why dynamically-injected inputs aren't reliable here.
+#'
+#' `steps` is a list; each step is a list with:
+#'   prompt   markdown text for the step
+#'   type     "number", "code" or "choice"
+#'   answer   the number; (for "code") the text that fills the blank; or
+#'            (for "choice") the value of the right choice
+#'   choices  (choice only) named character vector: labels = names, values
+#'            = short ids, like quiz_question_ui()
+#'   template (code only) R code containing one ___ blank
+#'   tol      (number only, optional) allowed difference, default 0.01
+#'   hint     shown on a miss: a string, or function(answer_text, result)
+#'            returning a string (result is the value, or the error, for code)
+#'   success  shown once the step is right (or after "Show me")
+guided_steps_ui <- function(id, steps) {
+  n <- length(steps)
+  items <- lapply(seq_len(n), function(k) {
+    s <- steps[[k]]
+    sid <- paste0(id, "_", k)
+    code_block <- if (identical(s$type, "code")) {
+      parts <- strsplit(s$template, "___", fixed = TRUE)[[1]]
+      # One HTML string: htmltools would otherwise put line breaks between
+      # the pieces, which show up inside <pre>.
+      htmltools::HTML(paste0(
+        '<pre class="gs-code"><code>', htmltools::htmlEscape(parts[1]),
+        '<span class="gs-blank">___</span>',
+        if (length(parts) > 1) htmltools::htmlEscape(parts[2]) else "",
+        "</code></pre>"
+      ))
+    }
+    htmltools::div(
+      class = "guided-step", id = paste0(sid, "_box"),
+      style = if (k > 1) "display: none;",
+      htmltools::div(class = "gs-num", sprintf("Step %d of %d", k, n)),
+      shiny::markdown(s$prompt),
+      code_block,
+      htmltools::div(
+        class = "gs-row",
+        if (identical(s$type, "choice")) {
+          shiny::radioButtons(paste0(sid, "_in"), label = NULL, choices = s$choices, selected = character(0))
+        } else {
+          shiny::textInput(paste0(sid, "_in"), label = NULL,
+                           placeholder = if (identical(s$type, "code")) "what goes in the blank" else "your number")
+        },
+        shiny::actionButton(paste0(sid, "_check"), "Check", class = "btn btn-primary btn-sm"),
+        shiny::actionButton(paste0(sid, "_show"), "Show me", class = "btn btn-light btn-sm", style = "display: none;")
+      ),
+      shiny::uiOutput(paste0(sid, "_fb"))
+    )
+  })
+  htmltools::div(class = "guided-steps", items)
+}
+
+gs_same_result <- function(a, b) {
+  if (is.data.frame(a) && is.data.frame(b)) {
+    a <- as.data.frame(a)
+    b <- as.data.frame(b)
+    if (!setequal(names(a), names(b)) || nrow(a) != nrow(b)) return(FALSE)
+    a <- a[names(b)]
+    rownames(a) <- NULL
+    rownames(b) <- NULL
+    return(isTRUE(all.equal(a, b, check.attributes = FALSE)))
+  }
+  isTRUE(all.equal(a, b, check.attributes = FALSE))
+}
+
+gs_run_code <- function(code) {
+  tryCatch(eval(parse(text = code), envir = new.env(parent = globalenv())), error = function(e) e)
+}
+
+gs_show_value <- function(x) {
+  if (inherits(x, "error")) return(paste("Error:", conditionMessage(x)))
+  paste(utils::capture.output(print(x)), collapse = "\n")
+}
+
+#' Checks one answer. Returns list(correct, code, shown, hint).
+gs_evaluate <- function(s, ans) {
+  hint_for <- function(result) if (is.function(s$hint)) s$hint(ans, result) else s$hint
+  if (identical(s$type, "code")) {
+    code <- sub("___", ans, s$template, fixed = TRUE)
+    result <- gs_run_code(code)
+    expected <- gs_run_code(sub("___", s$answer, s$template, fixed = TRUE))
+    ok <- !inherits(result, "error") && gs_same_result(result, expected)
+    return(list(correct = ok, code = code, shown = gs_show_value(result), hint = if (!ok) hint_for(result)))
+  }
+  if (identical(s$type, "choice")) {
+    ok <- identical(ans, s$answer)
+    return(list(correct = ok, hint = if (!ok) hint_for(ans)))
+  }
+  v <- suppressWarnings(as.numeric(ans))
+  if (is.na(v)) return(list(correct = FALSE, hint = "Type just a number, like 4 or -2.5."))
+  tol <- if (is.null(s$tol)) 0.01 else s$tol
+  ok <- abs(v - s$answer) <= tol
+  list(correct = ok, hint = if (!ok) hint_for(v))
+}
+
+guided_steps_server <- function(input, output, session, id, steps) {
+  n <- length(steps)
+  misses <- integer(n)
+  for (k in seq_len(n)) local({
+    k <- k
+    s <- steps[[k]]
+    sid <- paste0(id, "_", k)
+    fb <- shiny::reactiveVal(NULL)
+    output[[paste0(sid, "_fb")]] <- shiny::renderUI(fb())
+    # The step boxes start hidden, and learnr hides whole sub-topics too, so
+    # keep this output updating even while it isn't visible.
+    shiny::outputOptions(output, paste0(sid, "_fb"), suspendWhenHidden = FALSE)
+
+    code_out <- function(r) {
+      if (is.null(r$code)) return(NULL)
+      htmltools::tagList(htmltools::tags$pre(class = "gs-out", r$code), htmltools::tags$pre(class = "gs-out", r$shown))
+    }
+    finish <- function(content) {
+      fb(content)
+      session$sendCustomMessage("gs_done", list(box = paste0(sid, "_box"), hide = list(paste0(sid, "_check"), paste0(sid, "_show"))))
+      if (k < n) session$sendCustomMessage("gs_show", list(el = paste0(id, "_", k + 1, "_box")))
+    }
+
+    shiny::observeEvent(input[[paste0(sid, "_check")]], {
+      ans <- trimws(if (is.null(input[[paste0(sid, "_in")]])) "" else input[[paste0(sid, "_in")]])
+      if (!nzchar(ans)) {
+        fb(htmltools::div(class = "alert alert-info",
+                          if (identical(s$type, "choice")) "Pick an answer first." else "Type your answer in the box first."))
+        return()
+      }
+      r <- gs_evaluate(s, ans)
+      if (isTRUE(r$correct)) {
+        finish(htmltools::tagList(code_out(r), htmltools::div(class = "alert alert-success", shiny::markdown(s$success))))
+      } else {
+        misses[k] <<- misses[k] + 1
+        fb(htmltools::tagList(code_out(r), htmltools::div(class = "alert alert-warning", shiny::markdown(paste("Not yet.", r$hint)))))
+        if (misses[k] >= 2) session$sendCustomMessage("gs_show", list(el = paste0(sid, "_show")))
+      }
+    })
+
+    shiny::observeEvent(input[[paste0(sid, "_show")]], {
+      if (identical(s$type, "choice")) {
+        shiny::updateRadioButtons(session, paste0(sid, "_in"), selected = s$answer)
+        answer_text <- paste0('"', names(s$choices)[s$choices == s$answer], '"')
+      } else {
+        shiny::updateTextInput(session, paste0(sid, "_in"), value = as.character(s$answer))
+        answer_text <- paste0("`", s$answer, "`")
+      }
+      r <- if (identical(s$type, "code")) gs_evaluate(s, s$answer) else list()
+      finish(htmltools::tagList(
+        code_out(r),
+        htmltools::div(class = "alert alert-info", shiny::markdown(paste0("The answer is ", answer_text, ". ", s$success)))
+      ))
+    })
+  })
+}

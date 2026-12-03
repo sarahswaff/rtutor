@@ -1330,7 +1330,44 @@ future module:
      before its `### Practice` heading (pandoc fenced div `::: {.worked-example}`, styled by a
      `<style>` block at the top of Module 8): the same calculation with different numbers,
      so students see every step before doing it. Keep the numbers different from the
-     exercise's answers if you edit one.
+     exercise's answers if you edit one. (The style now lives in `lesson_styles_ui()`.)
+   - **Lesson template (2026-12-03; Modules 4 and 10 done, not committed or deployed).** Content is being reworked so every topic
+     builds toward a stated "I can" goal, following gradual release (I do / we do / you do),
+     Clark & Mayer's e-learning principles, and *Teaching Tech Together*. Audience reminder:
+     environmental science students at mixed levels, some who have never opened RStudio, so
+     keep explanations short and in plain language. Topic shape:
+     1. `::: {.lesson-goal}` box with "**Goal:** I can ..." (the module's first topic also
+        states the module goal).
+     2. One or two plain sentences on what it is and why it's useful.
+     3. `### How it works`: the rules, with the picture right next to the words
+        (`highlight_table_ui()` for dplyr verbs; ggplot diagrams for ML).
+     4. `### Watch it done`: a `::: {.worked-example}` box, each step numbered and labeled.
+     5. `### Try it together`: `guided_steps_ui()`/`guided_steps_server()` (R/tutor_utils.R) --
+        small steps revealed one at a time, each checked immediately, "Show me" after 2 misses.
+        Not gated, not graded, not logged (yet). Numbers/question differ from both the worked
+        example and the exercise.
+     6. `### Your turn: ...`: the existing graded exercise, unchanged.
+     Wrapping-up topics end with a "Check yourself" list of that module's topic I-cans.
+     Done: every topic of Module 4 (steps in `M4_GUIDED_*`, setup-module4 chunk; worked
+     examples ask different questions of the fish data than the exercises do, and the rename
+     example uses `stream_raw`, a separate messy table, so it doesn't give away the rename
+     exercise) and Module 10 (steps in `ML_GUIDED$*`, R/ml_modules.R;
+     the climbing car's interactive became the "try it together" part). Other modules not
+     yet converted. Module goals:
+     - M4: "I can clean up a messy data table in R and write step-by-step code that answers
+       a question about it, like 'what's the average fish length in each lake?'"
+     - M10: "I can work out by hand how a small neural network turns inputs into a
+       prediction, and explain how training changes its weights to make better predictions."
+     Guided-step types: `number` (with `tol`), `code` (a `template` with `___` blanks, run and
+     compared by result), `choice` (radio buttons; locked once answered). Their radio ids
+     end in `_in`, so `build_course_catalog.R`'s `_quiz$` filter keeps them out of the quiz
+     catalog. `highlight_table_ui(df, keep_rows, keep_cols, groups=)` shades kept/dropped
+     cells, or alternating groups for `group_by()`. Every step set is checked by running each
+     step's answer through `gs_evaluate()` (plus a few wrong answers for the hints); do that
+     after editing any step. Also fixed: `ml_viz_training_curves()` now really bottoms out
+     at epoch 22 (its old curve was lowest at 33 while the stop line said 22).
+     Open question for the app owner: whether to log guided-step answers (would show where
+     students struggle before the graded exercise).
 22. Remaining:
    - **Redeploy BOTH Connect Cloud apps** for the 2026-10-22 activity/quiz logging and the
      rebuilt dashboard (see "Instructor dashboard" above): `deploy/course/` (until then the

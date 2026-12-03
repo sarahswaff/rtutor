@@ -334,6 +334,180 @@ ml_viz_neuron <- function() {
     ml_blank_theme()
 }
 
+# A 2-input, 2-hidden-node, 1-output network with every weight on its arrow,
+# for Module 10's worked example and "Try it together" steps.
+# w_hidden: list(H1 = c(from I1, from I2), H2 = c(...)); w_out: c(from H1, from H2).
+ml_viz_small_net <- function(inputs, w_hidden, w_out, title = NULL) {
+  n <- data.frame(name = c("I1", "I2", "H1", "H2", "Out"), x = c(0, 0, 1.6, 1.6, 3.2), y = c(2, 0.5, 2, 0.5, 1.25))
+  n$label <- c(sprintf("I1 = %s", format(inputs[1])), sprintf("I2 = %s", format(inputs[2])), "H1", "H2", "Output")
+  e <- data.frame(
+    from = c("I1", "I2", "I1", "I2", "H1", "H2"),
+    to = c("H1", "H1", "H2", "H2", "Out", "Out"),
+    w = c(w_hidden[[1]][1], w_hidden[[1]][2], w_hidden[[2]][1], w_hidden[[2]][2], w_out[1], w_out[2])
+  )
+  e$x <- n$x[match(e$from, n$name)]
+  e$y <- n$y[match(e$from, n$name)]
+  e$xend <- n$x[match(e$to, n$name)]
+  e$yend <- n$y[match(e$to, n$name)]
+  # Labels sit well past the point where the input arrows cross, close to the
+  # node each arrow goes into, so it's clear which arrow a weight belongs to.
+  frac <- ifelse(substr(e$from, 1, 1) == "I", 0.74, 0.35)
+  e$lx <- e$x + frac * (e$xend - e$x)
+  e$ly <- e$y + frac * (e$yend - e$y)
+  ggplot() +
+    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_GRAY, arrow = arrow(length = unit(0.18, "cm"))) +
+    geom_label(data = e, aes(x = lx, y = ly, label = paste0("w = ", w)), size = 3.4, color = ML_BLUE, fill = "white", linewidth = 0, label.padding = unit(0.12, "lines")) +
+    geom_point(data = n, aes(x, y), shape = 21, size = 20, fill = "white", color = "black") +
+    geom_text(data = n, aes(x, y, label = label), size = 3.5) +
+    annotate("text", x = c(0, 1.6, 3.2), y = 2.75, label = c("Inputs", "Hidden layer (ReLU)", "Output"), fontface = "bold", size = 4) +
+    coord_cartesian(xlim = c(-0.5, 3.7), ylim = c(0, 2.95)) +
+    labs(title = title) +
+    ml_blank_theme()
+}
+
+# "Try it together" steps for Module 10's forward pass (guided_steps_ui()).
+# Numbers differ from both the worked example (I1 = 1, I2 = 3) and the graded
+# exercise (I1 = 2, I2 = 1, three hidden nodes).
+ML_GUIDED <- list()
+ML_GUIDED$forward_pass <- list(
+  list(type = "number", answer = 3,
+       prompt = "Start with **H1**. Find the arrow from **I1** into H1. What is **I1 × its weight**?",
+       hint = "I1 is 3, and the arrow from I1 into H1 has weight 1.",
+       success = "Right: 3 × 1 = 3."),
+  list(type = "number", answer = 5,
+       prompt = "Now the arrow from **I2** into H1. Add **I2 × its weight** to the 3 you just found. What is **H1's weighted sum**?",
+       hint = "I2 is 1, and its arrow into H1 has weight 2. So add 1 × 2 to the 3 from step 1.",
+       success = "Right: 3 + 1 × 2 = 5."),
+  list(type = "number", answer = 5,
+       prompt = "Apply ReLU to H1's weighted sum. What is **H1 after ReLU**?",
+       hint = "ReLU keeps a positive number as it is, and turns a negative number into 0. Is 5 positive or negative?",
+       success = "Right: 5 is positive, so ReLU leaves it as 5."),
+  list(type = "number", answer = -5,
+       prompt = "Now **H2**, both arrows at once. What is **H2's weighted sum**?",
+       hint = "Use the two arrows going into H2: I1 × (-2), plus I2 × 1. Watch the negative weight.",
+       success = "Right: 3 × (-2) + 1 × 1 = -5."),
+  list(type = "number", answer = 0,
+       prompt = "What is **H2 after ReLU**?",
+       hint = "H2's weighted sum is negative. What does ReLU do to a negative number?",
+       success = "Right: ReLU turns the negative -5 into 0. H2 is switched off."),
+  list(type = "number", answer = 2.5,
+       prompt = "Now the output. Multiply each hidden node's **after-ReLU** value by its weight into the output, then add. What is the **output**?",
+       hint = "H1 is 5 and its arrow into the output has weight 0.5. H2 is 0 and its weight is 1. So 5 × 0.5 + 0 × 1.",
+       success = "Right: 5 × 0.5 + 0 × 1 = 2.5."),
+  list(type = "number", answer = -2.5,
+       prompt = "Last one. What would the output be **without ReLU**? Use the weighted sums (5 and -5) instead of the after-ReLU values.",
+       hint = "Same calculation as the last step, but with H2 = -5 instead of 0: 5 × 0.5 + (-5) × 1.",
+       success = "Right: 5 × 0.5 + (-5) × 1 = -2.5. With ReLU the output was 2.5, so switching H2 off changed the answer completely. You're ready to do a bigger network on your own.")
+)
+
+# Gradient descent: loss = (weight - 2)^2, slope = 2 x (weight - 2), starting
+# at 6 (right of the bottom, unlike the worked example, which starts left of
+# it) with step size 0.25. The graded exercise uses (weight - 3)^2 + 1 from 0.
+ML_GUIDED$gradient <- list(
+  list(type = "number", answer = 8,
+       prompt = "The weight starts at **6**. What is the **slope** there? Use slope = 2 × (weight - 2).",
+       hint = "Put 6 in for the weight: 2 × (6 - 2).",
+       success = "Right: 2 × (6 - 2) = 8. The slope is positive, so the loss goes up to the right. Downhill is to the left."),
+  list(type = "number", answer = 2,
+       prompt = "With a step size of **0.25**, what is the **change**? Use change = step size × slope.",
+       hint = "Multiply the step size by the slope you just found: 0.25 × 8.",
+       success = "Right: 0.25 × 8 = 2."),
+  list(type = "number", answer = 4,
+       prompt = "What is the **new weight**? Use new weight = weight - change.",
+       hint = "Start from 6 and take away the change: 6 - 2.",
+       success = "Right: 6 - 2 = 4. The weight moved left, toward the bottom at 2."),
+  list(type = "number", answer = 3,
+       prompt = "Now take one more whole step from weight 4, with the same step size. What is the **new weight** after step 2?",
+       hint = "Slope at 4: 2 × (4 - 2) = 4. Change: 0.25 × 4 = 1. New weight: 4 - 1.",
+       success = "Right: 4 - 1 = 3. This step was smaller than the first one, because the slope flattens out near the bottom."),
+  list(type = "number", answer = -2,
+       prompt = "Last one: go back to weight 6, but this time use a much bigger step size of **1**. What would the new weight be after one step?",
+       hint = "The slope at 6 is still 8. Change: 1 × 8 = 8. New weight: 6 - 8.",
+       success = "Right: 6 - 8 = -2. The bottom is at 2, and the weight jumped right past it to the other side. A step size that's too big overshoots.")
+)
+
+# Module 10 "How it works" picture: the worked example's bowl, with the slope
+# drawn at the starting weight and an arrow showing which way the step goes.
+ml_viz_downhill <- function() {
+  d <- data.frame(w = seq(-0.5, 9.5, length.out = 300))
+  d$loss <- (d$w - 5)^2
+  tangent <- data.frame(w = c(0, 2))
+  tangent$loss <- 16 - 8 * (tangent$w - 1)
+  ggplot(d, aes(w, loss)) +
+    geom_line(linewidth = 1.1) +
+    geom_line(data = tangent, color = ML_RED, linewidth = 1, linetype = "dashed") +
+    annotate("point", x = 1, y = 16, size = 3.5, color = ML_RED) +
+    annotate("segment", x = 1.2, y = 9, xend = 3.2, yend = 9, color = ML_BLUE, linewidth = 1, arrow = arrow(length = unit(0.25, "cm"))) +
+    annotate("text", x = 1.35, y = 21.5, label = "slope here is negative\n(the loss goes down to the right)", hjust = 0, size = 3.5, color = ML_RED) +
+    annotate("text", x = 3.4, y = 9, label = "so the step moves\nthe weight right,\ntoward the bottom", hjust = 0, size = 3.5, color = ML_BLUE) +
+    annotate("point", x = 5, y = 0, shape = 24, size = 3.5, fill = "gold") +
+    annotate("text", x = 5, y = 2.6, label = "bottom:\nlowest loss", vjust = 0, size = 3.5) +
+    coord_cartesian(ylim = c(0, 25)) +
+    labs(title = "One step downhill", subtitle = "Loss = (weight - 5)², starting at weight 1", x = "weight", y = "loss") +
+    ml_theme()
+}
+
+# The climbing car: steps are answered by moving the sliders above them.
+ML_CAR_CHOICES <- c("It reached the top (the gold triangle)" = "top", "It stopped on a side hill" = "side")
+ML_GUIDED$car <- list(
+  list(type = "choice", answer = "top", choices = ML_CAR_CHOICES,
+       prompt = "Set the **starting position to 6** and the **step size to 1**. Where does the car end up?",
+       hint = "Move the two sliders above, then read the plot's title.",
+       success = "Right. From 6, with steps of 1, every step is uphill until the top."),
+  list(type = "choice", answer = "side", choices = ML_CAR_CHOICES,
+       prompt = "Now set the **starting position to 2** and the **step size to 0.5**. Where does it end up this time?",
+       hint = "Move both sliders, then read the plot's title. Compare where the car is to the gold triangle.",
+       success = "Right. Starting at 2, the car climbs the small hill near 3, then stops: one step either way is downhill."),
+  list(type = "choice", answer = "top", choices = ML_CAR_CHOICES,
+       prompt = "Keep the start at 2, and make the **step size 1.5**. What happens?",
+       hint = "Change only the step size slider, then read the title.",
+       success = "Right. Big steps can hop right over a small hill."),
+  list(type = "choice", answer = "side", choices = ML_CAR_CHOICES,
+       prompt = "So are bigger steps always better? Keep the step size at **1.5** and move the **start to 6**.",
+       hint = "Move only the starting position slider, then read the title.",
+       success = "Right: this time the big steps land it on a side hill. Changing the step size helps sometimes and hurts other times."),
+  list(type = "choice", answer = "top", choices = ML_CAR_CHOICES,
+       prompt = "Keep those settings and tick **Start from 6 places and keep the best**. What happens now?",
+       hint = "Tick the checkbox under the sliders, then read the title.",
+       success = "Right. Some starting spots get stuck, but at least one reaches the top, and keeping the best one finds it.")
+)
+
+# Training curves: read off the plot above the steps (ml_viz_training_curves()).
+ML_GUIDED$curves <- list(
+  list(type = "choice", answer = "falls", choices = c("It keeps falling" = "falls", "It falls, then rises" = "rises", "It stays flat" = "flat"),
+       prompt = "Follow the **blue** line (training data) from left to right. What does it do?",
+       hint = "Look only at the blue line. Is it ever going up?",
+       success = "Right. The more the network trains, the better it fits the data it's learning from."),
+  list(type = "choice", answer = "rises", choices = c("It keeps falling" = "falls", "It falls, then rises" = "rises", "It stays flat" = "flat"),
+       prompt = "Now follow the **red** line (validation data, which the network never learns from). What does it do?",
+       hint = "Look only at the red line, all the way to the right edge.",
+       success = "Right. After a while, the network starts memorizing the training data, and it gets worse on new data."),
+  list(type = "number", answer = 22, tol = 4,
+       prompt = "At about which **epoch** (training round) is the red validation error lowest?",
+       hint = "Find the lowest point of the red line, then read straight down to the x-axis.",
+       success = "Right, around epoch 22. After that, the red line climbs while the blue one keeps falling."),
+  list(type = "choice", answer = "e22", choices = c("The weights from epoch 60, the last one" = "e60", "The weights from epoch 22" = "e22", "The weights from epoch 1" = "e1"),
+       prompt = "Training ran for 60 epochs. Which weights should you keep?",
+       hint = "Which epoch did best on the data the network never learned from?",
+       success = "Right. Keeping the weights from where validation error was lowest is called **early stopping**.")
+)
+
+# When to use a neural network: walk one case through the questions.
+ML_GUIDED$when <- list(
+  list(type = "choice", answer = "few", choices = c("Thousands or more" = "many", "Only a few hundred" = "few"),
+       prompt = "**Case:** a county has 300 days of stream data (rain and flow), and wants to know how much each extra mm of rain adds to flow. First question: how many labeled examples are there?",
+       hint = "Each day is one example. How many days are there?",
+       success = "Right: 300 is small for a neural network, which usually needs thousands of examples or more."),
+  list(type = "choice", answer = "yes", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "Second question: do they need a simple explanation, like \"each mm of rain adds this much flow\"?",
+       hint = "Read the case again: what exactly do they want to know?",
+       success = "Right. A neural network's many weights can't give a simple per-mm answer like that."),
+  list(type = "choice", answer = "linear", choices = c("A neural network" = "nn", "A linear model, like lm()" = "linear"),
+       prompt = "So which fits this case better?",
+       hint = "Few examples, and they need a simple explanation. Which model handles both well?",
+       success = "Right. A linear model works well with a few hundred rows, and its slope is exactly the \"per mm\" answer they want.")
+)
+
 # Small lasso solver (coordinate descent on standardized predictors), only
 # for drawing the lasso path picture -- avoids adding glmnet as a dependency.
 ml_lasso_path <- function(X, y, lambdas) {
@@ -855,18 +1029,25 @@ ml_viz_relu <- function() {
     ml_theme()
 }
 
-ml_viz_training_curves <- function() {
+# show_stop = FALSE leaves off the "stop here" line, so students can find the
+# lowest validation point themselves (Module 10's "Try it together").
+ml_viz_training_curves <- function(show_stop = TRUE) {
   ep <- 1:60
   d <- rbind(
     data.frame(epoch = ep, error = 8 * exp(-ep / 12) + 0.4, set = "training data"),
-    data.frame(epoch = ep, error = 8 * exp(-ep / 12) + 1 + 0.0018 * pmax(ep - 22, 0)^2, set = "validation data")
+    # The linear term is steep enough that validation error really is lowest
+    # at epoch 22, where the dashed "stop here" line is drawn.
+    data.frame(epoch = ep, error = 8 * exp(-ep / 12) + 1 + 0.11 * pmax(ep - 22, 0) + 0.001 * pmax(ep - 22, 0)^2, set = "validation data")
   )
-  ggplot(d, aes(epoch, error, color = set)) +
-    geom_line(linewidth = 1.2) +
-    geom_vline(xintercept = 22, linetype = "dashed") +
-    annotate("text", x = 23, y = 7, label = "stop here:\nvalidation error\nis lowest", hjust = 0, size = 3.6) +
-    scale_color_manual(values = c(`training data` = ML_BLUE, `validation data` = ML_RED)) +
-    labs(title = "Training curves", subtitle = "Error on the training data keeps falling. Error on held-out validation data turns back up\nonce the network starts memorizing.", x = "training rounds (epochs)", y = "error", color = NULL) +
+  g <- ggplot(d, aes(epoch, error, color = set)) +
+    geom_line(linewidth = 1.2)
+  if (show_stop) {
+    g <- g + geom_vline(xintercept = 22, linetype = "dashed") +
+      annotate("text", x = 23, y = 7, label = "stop here:\nvalidation error\nis lowest", hjust = 0, size = 3.6)
+  }
+  g + scale_color_manual(values = c(`training data` = ML_BLUE, `validation data` = ML_RED)) +
+    scale_x_continuous(breaks = seq(0, 60, 10)) +
+    labs(title = "Training curves", subtitle = if (show_stop) "Error on the training data keeps falling. Error on held-out validation data turns back up\nonce the network starts memorizing." else "Blue: error on the training data. Red: error on held-out validation data.", x = "training rounds (epochs)", y = "error", color = NULL) +
     ml_theme()
 }
 

@@ -243,6 +243,7 @@ bs5_theme_dependencies()
 ```{r, echo=FALSE}
 tagList(
   activity_tracker_ui(),
+  lesson_styles_ui(),
   gating_ui(exempt_topic_prefixes = "section-module-7"),
   module_sidebar_ui(c(
     "1" = "Introduction", "2" = "Basic code", "3" = "Data", "4" = "Cleaning up data",
@@ -1327,6 +1328,220 @@ names(fish_clean) <- c("fish_id", "species", "length_mm", "weight_g", "lake_site
 assign("fish_survey", fish_survey, envir = globalenv())
 assign("fish_clean", fish_clean, envir = globalenv())
 
+# A tiny second data set for "Renaming columns", so the worked example and
+# guided steps don't hand out the answers to the fish renaming exercise.
+stream_raw <- data.frame(
+  Site.Name = c("Upper Creek", "Mill Pond", "Lower Creek"),
+  Temp.C    = c(14.2, 18.9, 15.6),
+  Flow.cfs  = c(32, 5, 41),
+  stringsAsFactors = FALSE
+)
+assign("stream_raw", stream_raw, envir = globalenv())
+
+# "Try it together" steps for each Module 4 topic (guided_steps_ui() in
+# R/tutor_utils.R). Each uses a different question from its topic's worked
+# example and graded exercise.
+M4_QUOTES_HINT <- "Text values need quotes around them, like `\"Bluegill\"`."
+
+M4_GUIDED_INSPECT <- list(
+  list(type = "code", answer = "nrow",
+       template = "___(fish_survey)",
+       prompt = "How many rows (fish) are in `fish_survey`? Fill in the function that counts rows.",
+       hint = "It's one of the functions in the list above: the one for the number of **rows**.",
+       success = "Right: 10 rows, one per fish."),
+  list(type = "code", answer = "\"Bluegill\"",
+       template = "fish_survey$Species.Name == ___",
+       prompt = "Next, find which fish are Bluegill. This compares every species name to `\"Bluegill\"`.",
+       hint = function(ans, res) if (!grepl("[\"']", ans)) M4_QUOTES_HINT else "Check the spelling and capitals: it has to match the data exactly.",
+       success = "Right. You get one `TRUE` or `FALSE` for each fish: `TRUE` where the species is Bluegill."),
+  list(type = "code", answer = "sum",
+       template = "___(fish_survey$Species.Name == \"Bluegill\")",
+       prompt = "Now count the `TRUE`s. Which function adds up numbers? (R counts each `TRUE` as 1 and each `FALSE` as 0.)",
+       hint = "The function that adds numbers up is `sum`.",
+       success = "Right: 4 Bluegill. Adding up `TRUE`s is a quick way to count anything, including missing values.")
+)
+
+M4_GUIDED_RENAME <- list(
+  list(type = "choice", answer = "right",
+       choices = c("rename(temp_c = Temp.C)" = "right", "rename(Temp.C = temp_c)" = "backwards", "rename(\"temp_c\")" = "noold"),
+       prompt = "Which line renames the `Temp.C` column to `temp_c`?",
+       hint = "The rule is `new_name = OldName`. Which side does the new name go on?",
+       success = "Right: new name on the left, old name on the right."),
+  list(type = "code", answer = "Temp.C",
+       template = "stream_raw |> rename(temp_c = ___) |> names()",
+       prompt = "Now do it. Fill in the old name.",
+       hint = "Type the old name exactly as it is now, capitals and dot included. Old names don't need quotes.",
+       success = "Right: `temp_c` replaced `Temp.C`. The other columns are untouched."),
+  list(type = "code", answer = "flow_cfs = Flow.cfs",
+       template = "stream_raw |> rename(site = Site.Name, ___) |> names()",
+       prompt = "You can rename several columns at once, separated by commas. After the comma, rename `Flow.cfs` to `flow_cfs`.",
+       hint = function(ans, res) {
+         if (grepl("Flow.cfs *=", ans)) "That's backwards: the new name goes first, `new_name = OldName`."
+         else if (!grepl("=", ans, fixed = TRUE)) "Write the whole rename: `new_name = OldName`."
+         else "Check the spelling: the new name is `flow_cfs`, the old one is `Flow.cfs`."
+       },
+       success = "Right: two columns renamed in one step.")
+)
+
+M4_GUIDED_INDEX <- list(
+  list(type = "code", answer = "4",
+       template = "fish_clean[___, ]",
+       prompt = "Pull out **row 4**, with every column. The part before the comma picks rows.",
+       hint = "Type just the row number.",
+       success = "Right: row 4 is a Largemouth Bass with a missing length."),
+  list(type = "code", answer = "\"species\"",
+       template = "fish_clean[4, ___]",
+       prompt = "Now just the **species** of row 4. The part after the comma picks columns.",
+       hint = function(ans, res) if (!grepl("[\"']", ans)) "Inside square brackets, a column name goes in quotes: `\"species\"`." else "Check the spelling of the column name.",
+       success = "Right: one row and one column gives a single value."),
+  list(type = "code", answer = "fish_clean$lake_site",
+       template = "fish_clean[___ == \"South Lake\", ]",
+       prompt = "Instead of a row number, you can use a condition. Keep every **South Lake** fish. Which column holds the lake?",
+       hint = function(ans, res) {
+         if (identical(trimws(ans), "lake_site")) "Close. Inside square brackets, R doesn't know `lake_site` is a column. Tell it which data frame it's from: `fish_clean$lake_site`."
+         else "The lake is in the `lake_site` column of `fish_clean`."
+       },
+       success = "Right: 5 South Lake fish, every column. Notice `==` for comparing, and the comma before the empty columns part.")
+)
+
+M4_GUIDED_PIPE <- list(
+  list(type = "code", answer = "mean()",
+       template = "c(10, 20, 60) |> ___",
+       prompt = "Pipe these three numbers into the function that gives their **average**.",
+       hint = function(ans, res) if (!grepl("(", ans, fixed = TRUE)) "Functions need their parentheses, even when the pipe fills them in: `name()`." else "Which function gives an average?",
+       success = "Right: 30. `c(10, 20, 60) |> mean()` is the same as `mean(c(10, 20, 60))`."),
+  list(type = "number", answer = 5.5, tol = 0.06,
+       prompt = "Read this one left to right, as \"then\": `c(10, 20, 60) |> mean() |> sqrt()`. What does it give? Round to 1 decimal place.",
+       hint = "First the mean (30), **then** the square root of that.",
+       success = "Right: the mean is 30, and the square root of 30 is about 5.5."),
+  list(type = "code", answer = "sqrt()",
+       template = "30 |> ___ |> round(1)",
+       prompt = "`round(sqrt(30), 1)` is read inside-out. Rewrite it as a pipe, which reads in order: take 30, **then** square root it, **then** round it.",
+       hint = "The middle step is the square root function, with its parentheses.",
+       success = "Right: 5.5, the same answer, but now it reads in the order it happens.")
+)
+
+M4_GUIDED_MUTATE <- list(
+  list(type = "code", answer = "453.6",
+       template = "fish_clean |> mutate(weight_lb = weight_g / ___)",
+       prompt = "Add a column `weight_lb` with each fish's weight in **pounds**. There are 453.6 grams in a pound.",
+       hint = "To turn grams into pounds, divide by the number of grams in a pound.",
+       success = "Right: a new `weight_lb` column at the end. Fish with a missing weight get `NA` there too."),
+  list(type = "code", answer = "species",
+       template = "fish_clean |> arrange(___)",
+       prompt = "Now sort the fish by **species**, A to Z.",
+       hint = function(ans, res) if (grepl("desc", ans, fixed = TRUE)) "`desc()` sorts the other way. A to Z is the normal order, so you only need the column name." else "Type just the column name, without quotes.",
+       success = "Right: Bluegill first, then Largemouth Bass, then Yellow Perch."),
+  list(type = "code", answer = "desc(weight_lb)",
+       template = "fish_clean |>\n  mutate(weight_lb = weight_g / 453.6) |>\n  arrange(___)",
+       prompt = "Put both together: add `weight_lb`, then sort so the **heaviest** fish comes first.",
+       hint = function(ans, res) if (!grepl("desc", ans, fixed = TRUE)) "`arrange()` sorts smallest first. Wrap the column in `desc()` to put the largest first." else "Sort by the new column, `weight_lb`.",
+       success = "Right. The two fish with a missing weight end up at the bottom, whichever way you sort.")
+)
+
+M4_GUIDED_GROUP <- list(
+  list(type = "code", answer = "species",
+       template = "fish_clean |>\n  group_by(___) |>\n  summarize(n_fish = n())",
+       prompt = "Count the fish of each **species**. Which column should the rows be grouped by?",
+       hint = "Group by the column whose values you want one row for each of.",
+       success = "Right: one row per species."),
+  list(type = "number", answer = 3,
+       prompt = "From that result: how many **Yellow Perch** are there?",
+       hint = "Read the `n_fish` value in the Yellow Perch row.",
+       success = "Right: 3."),
+  list(type = "code", answer = "max(length_mm, na.rm = TRUE)",
+       template = "fish_clean |>\n  group_by(species) |>\n  summarize(longest = ___)",
+       prompt = "Now find each species' **longest** length.",
+       hint = function(ans, res) {
+         if (!grepl("max", ans, fixed = TRUE)) "Which function finds the largest value?"
+         else if (!grepl("na.rm", ans, fixed = TRUE)) "One species came out `NA`: it has a fish with a missing length. Add `na.rm = TRUE` inside the function to skip it."
+         else "Check the column name: `length_mm`."
+       },
+       success = "Right: every species gets a real number, because `na.rm = TRUE` skips the missing length.")
+)
+
+M4_GUIDED_NA <- list(
+  list(type = "number", answer = 2,
+       prompt = "Look at the `weight_g` column in the table at the top of this topic. How many fish have a missing weight (`NA`)?",
+       hint = "Count the `NA`s in the `weight_g` column only.",
+       success = "Right: fish 3 and fish 9."),
+  list(type = "code", answer = "!is.na(weight_g)",
+       template = "fish_clean |> filter(___) |> nrow()",
+       prompt = "Keep only the fish whose weight **was** recorded, and count them.",
+       hint = function(ans, res) {
+         if (!grepl("is.na", ans, fixed = TRUE)) "Use `is.na()`, which is `TRUE` wherever a value is missing."
+         else if (!grepl("!", ans, fixed = TRUE)) "`is.na()` keeps the **missing** ones. Put `!` in front to mean \"not missing\"."
+         else "Check the column name: `weight_g`."
+       },
+       success = "Right: 8 fish have a recorded weight. 10 fish minus the 2 missing ones."),
+  list(type = "code", answer = "na.rm = TRUE",
+       template = "mean(fish_clean$weight_g, ___)",
+       prompt = "The other way: tell `mean()` to skip the missing values.",
+       hint = "The setting is `na.rm`, short for \"NA remove\". Set it to `TRUE`.",
+       success = "Right: 195 g, the average of the 8 recorded weights.")
+)
+
+M4_GUIDED_DEBUG_TEMPLATE <- function(filter_part, group_part) {
+  paste0("fish_clean |>\n  filter(", filter_part, ") |>\n  group_by(", group_part, ") |>\n  summarize(n_fish = n())")
+}
+M4_GUIDED_DEBUG <- list(
+  list(type = "choice", answer = "south",
+       choices = c("All the fish" = "all", "Only the South Lake fish" = "south", "Only the North Lake fish" = "north"),
+       prompt = "Start with the question. Which **rows** does it ask about?",
+       hint = "Read the question again: where were the fish caught?",
+       success = "Right. But the `filter()` line keeps North Lake fish. That's bug 1."),
+  list(type = "code", answer = "lake_site == \"South Lake\"",
+       template = M4_GUIDED_DEBUG_TEMPLATE("___", "lake_site"),
+       prompt = "Fix the `filter()` line so it keeps the right rows.",
+       hint = function(ans, res) if (!grepl("[\"']", ans)) M4_QUOTES_HINT else "Compare `lake_site` to `\"South Lake\"`, with `==`.",
+       success = "Right, it keeps the 5 South Lake fish now. But the answer is still one total, not one count per species."),
+  list(type = "choice", answer = "group",
+       choices = c("filter()" = "filter", "group_by()" = "group", "summarize()" = "summarize"),
+       prompt = "The question wants one count **per species**. Which line decides what gets one row each?",
+       hint = "Which function splits the rows into groups?",
+       success = "Right. It groups by `lake_site`, but the question wants groups by species. That's bug 2."),
+  list(type = "code", answer = "species",
+       template = M4_GUIDED_DEBUG_TEMPLATE("lake_site == \"South Lake\"", "___"),
+       prompt = "Fix the `group_by()` line.",
+       hint = "Which column holds the species?",
+       success = "Fixed. South Lake had 1 Bluegill, 3 Largemouth Bass and 1 Yellow Perch. Every line now matches a piece of the question.")
+)
+
+# "Try it together" steps for "Filtering and selecting".
+M4_GUIDED_FILTER <- list(
+  list(type = "number", answer = 2,
+       prompt = "Before writing any code, look at the table above. How many **Yellow Perch** were caught in **North Lake**?",
+       hint = "Find the rows where species is Yellow Perch. Then count the ones where lake_site is North Lake.",
+       success = "Right: fish 5 and fish 9. Now let's get R to find them."),
+  list(type = "code", answer = "\"Yellow Perch\"",
+       template = "fish_clean |>\n  filter(species == ___)",
+       prompt = "First, keep only the Yellow Perch. Fill in the blank.",
+       hint = function(ans, res) {
+         if (grepl("species", ans, fixed = TRUE)) "The `species ==` part is already there. Type only what goes in the blank."
+         else if (!grepl("[\"']", ans)) "Text values need quotes around them, like `\"Bluegill\"`."
+         else "Check the spelling and capitals. They have to match the data exactly."
+       },
+       success = "Right. R kept the 3 Yellow Perch rows and dropped the other 7."),
+  list(type = "code", answer = "lake_site == \"North Lake\"",
+       template = "fish_clean |>\n  filter(species == \"Yellow Perch\", ___)",
+       prompt = "Now add a second condition after the comma, so R also keeps only the **North Lake** fish.",
+       hint = function(ans, res) {
+         if (grepl("=", ans, fixed = TRUE) && !grepl("==", ans, fixed = TRUE)) "To compare, use two equals signs: `==`. A single `=` means something else in R."
+         else if (!grepl("lake_site", ans, fixed = TRUE)) "Which column says which lake a fish came from? Check the column names in the table."
+         else if (!grepl("[\"']", ans)) "Text values need quotes around them."
+         else "Check the spelling and capitals of the lake name. It has to match the data exactly."
+       },
+       success = "Right: 2 rows, the same 2 fish you counted in step 1."),
+  list(type = "code", answer = "fish_id, weight_g",
+       template = "fish_clean |>\n  filter(species == \"Yellow Perch\", lake_site == \"North Lake\") |>\n  select(___)",
+       prompt = "The question only asks which fish they were and how much they weighed. Keep just the **fish_id** and **weight_g** columns.",
+       hint = function(ans, res) {
+         if (!grepl(",", ans, fixed = TRUE)) "Name both columns, with a comma between them."
+         else "Check the column names: they're `fish_id` and `weight_g`."
+       },
+       success = "Right, that answers the question. Notice fish 9's weight is `NA`: it was never recorded. You'll learn how to handle missing values later in this module.")
+)
+
 # Grading logic for each exercise. log_attempt_and_maybe_open_chat() and
 # wire_tutor_chat() themselves are shared across modules -- see
 # R/tutor_utils.R.
@@ -1614,6 +1829,16 @@ exercise_server(
   evaluate_fn = function(user_code, result, envir, stage) evaluate_filter_select_exercise(user_code, result, stage)
 )
 
+guided_steps_server(input, output, session, "m4_filter_steps", M4_GUIDED_FILTER)
+guided_steps_server(input, output, session, "m4_inspect_steps", M4_GUIDED_INSPECT)
+guided_steps_server(input, output, session, "m4_rename_steps", M4_GUIDED_RENAME)
+guided_steps_server(input, output, session, "m4_index_steps", M4_GUIDED_INDEX)
+guided_steps_server(input, output, session, "m4_pipe_steps", M4_GUIDED_PIPE)
+guided_steps_server(input, output, session, "m4_mutate_steps", M4_GUIDED_MUTATE)
+guided_steps_server(input, output, session, "m4_group_steps", M4_GUIDED_GROUP)
+guided_steps_server(input, output, session, "m4_na_steps", M4_GUIDED_NA)
+guided_steps_server(input, output, session, "m4_debug_steps", M4_GUIDED_DEBUG)
+
 exercise_server(
   input, output, session, "mutate_arrange_exercise", "module4_mutate_arrange", "tutor_accordion_m4_4",
   starting_code = "fish_clean |>\n  ",
@@ -1641,11 +1866,22 @@ exercise_server(
 
 ## Module 4: Welcome back
 
-This module is where you start **working with a real data frame**: inspecting it, cleaning it, and asking it questions with `dplyr`. The exercises get harder as you go and lean less and less on fill-in-the-blanks -- by the end you'll be fixing broken code someone else wrote, which is most of what working with R actually looks like.
+::: {.lesson-goal}
+**By the end of this module:** I can clean up a messy data table in R and write step-by-step code that answers a question about it, like "what's the average fish length in each lake?"
+:::
 
-When you get stuck, open **Ask the Tutor** under the exercise -- before submitting, after a miss, or after passing. It sees your latest attempt and will help you get there without just handing you the answer.
+In this module you'll work with a real data table: look at it, clean it up, and ask it questions, using the `dplyr` package.
 
-The data is `fish_survey`, from a (fictional) survey of two lakes. Notice the awkward column names and the missing values (`NA`) -- dealing with both is what this module is about.
+Each topic follows the same pattern:
+
+1. **How it works:** the idea, with a picture.
+2. **Watch it done:** a worked example, one step at a time.
+3. **Try it together:** small steps that are checked as you go.
+4. **Your turn:** an exercise on your own.
+
+When you get stuck, open **Ask the Tutor** under any exercise. It sees your latest attempt and helps you work it out, without just giving you the answer.
+
+The data is `fish_survey`, from a made-up survey of fish in two lakes. Notice the awkward column names and the missing values (`NA`). Dealing with both is what this module is about.
 
 ```{r fish-survey-demo, echo=TRUE}
 fish_survey
@@ -1653,17 +1889,53 @@ fish_survey
 
 ## Module 4: Inspecting a data frame
 
-Look before you change anything:
+::: {.lesson-goal}
+**Goal:** I can check what's in a data table before changing anything, including how many values are missing.
+:::
 
-- **`str(x)`** -- each column's name, type, and first few values
-- **`head(x)`** -- the first few rows
-- **`nrow(x)` / `ncol(x)`** -- the number of rows / columns
-- **`names(x)`** -- the column names
-- **`summary(x)`** -- min, max, mean, and how many values are missing, per column
+Before you change a data table, look at it. These checks catch problems early, like a column stored as text when it should be numbers, or values that are missing.
+
+### How it works
+
+| Function | What it tells you |
+|---|---|
+| `str(x)` | each column's name, type, and first few values |
+| `head(x)` | the first 6 rows |
+| `nrow(x)` / `ncol(x)` | the number of rows / columns |
+| `names(x)` | the column names |
+| `summary(x)` | each column's smallest, largest and average values, and how many are missing |
+| `is.na(x)` | `TRUE` for each missing value, `FALSE` for the rest |
+
+Here's `str()` on the fish data. Each line after the first is one column: its name, its type (`int` and `num` are numbers, `chr` is text), then its first few values.
 
 ```{r inspect-demo, echo=TRUE}
 str(fish_survey)
 ```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** How many fish have a missing length?
+
+1. **Get the column:** `fish_survey$Length.mm`. The `$` pulls one column out of the table.
+2. **Mark the missing values:** `is.na()` gives `TRUE` for each missing value.
+3. **Count them:** `sum()` adds up the `TRUE`s, because R counts `TRUE` as 1 and `FALSE` as 0.
+
+```{r inspect-worked, echo=TRUE}
+is.na(fish_survey$Length.mm)
+sum(is.na(fish_survey$Length.mm))
+```
+
+One fish has a missing length.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_inspect_steps", M4_GUIDED_INSPECT)
+```
+
+### Your turn: count the missing weights
 
 ```{r, echo=FALSE}
 quiz_question_ui("inspect_quiz", "Which line tells you how many fish have a missing weight?", c(
@@ -1676,13 +1948,46 @@ quiz_question_ui("inspect_quiz", "Which line tells you how many fish have a miss
 
 ## Module 4: Renaming columns
 
-Imported data often arrives with names like `Species.Name`. `rename()` fixes them, always written `new_name = OldName`:
+::: {.lesson-goal}
+**Goal:** I can give columns clear, consistent names.
+:::
 
-```{r rename-demo, echo=TRUE}
-fish_survey |> rename(species = Species.Name) |> names()
+Data from spreadsheets and field instruments often arrives with names like `Species.Name` or `Temp.C`. Mixed capitals and dots are easy to mistype. Clear, consistent names make every later step easier.
+
+### How it works
+
+- `rename()` changes column names. It's always written **`new_name = OldName`**: new on the left, old on the right.
+- To rename several columns, separate them with commas: `rename(a = A, b = B)`.
+- A common style is all lowercase, with `_` between words, and the units at the end: `length_mm`, `temp_c`.
+- `rename()` doesn't change the values, only the names. Columns you don't mention stay as they are.
+
+### Watch it done
+
+::: {.worked-example}
+A small table of stream readings, `stream_raw`:
+
+```{r rename-worked-data, echo=TRUE}
+stream_raw
 ```
 
-### Practice: rename every column
+**Task:** rename `Site.Name` to `site`.
+
+1. **Start with the data:** `stream_raw |>`
+2. **Rename, new name first:** `rename(site = Site.Name) |>`
+3. **Check the result:** `names()` lists the column names.
+
+```{r rename-demo, echo=TRUE}
+stream_raw |> rename(site = Site.Name) |> names()
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_rename_steps", M4_GUIDED_RENAME)
+```
+
+### Your turn: rename every column
 
 Rename all five columns to `fish_id`, `species`, `length_mm`, `weight_g`, and `lake_site`, storing the result as `fish_clean`. The first one is done for you -- add the other four inside the same `rename()`, separated by commas.
 
@@ -1708,14 +2013,53 @@ accordion(
 
 ## Module 4: Indexing and subsetting
 
-From here on, everything uses `fish_clean` -- an already-renamed copy, so nothing depends on your rename answer.
+::: {.lesson-goal}
+**Goal:** I can pull out specific rows and columns with square brackets.
+:::
 
-Base R pulls out rows and columns with square brackets: `df[rows, columns]`. Leave a side blank to keep all of it, and use a condition in place of row numbers to keep only matching rows:
+From here on, everything uses `fish_clean`, an already-renamed copy of the fish data. Nothing depends on your rename answer.
+
+Square brackets are base R's way to pull out part of a table. You'll see them in other people's code all the time.
+
+### How it works
+
+`df[rows, columns]`: the part **before** the comma picks rows, the part **after** it picks columns.
+
+- **Leave a side blank** to keep all of it: `fish_clean[1, ]` is row 1, every column.
+- **Rows** can be numbers (`1`, or `1:3` for rows 1 to 3) or a condition.
+- **Columns** can be numbers or names in quotes: `"species"`, or several with `c("species", "length_mm")`.
+- In a condition, say which table the column comes from: `fish_clean$species == "Bluegill"`.
+
+Here, `fish_clean[1:3, c("species", "length_mm")]` keeps rows 1 to 3 and two columns:
+
+```{r, echo=FALSE}
+highlight_table_ui(fish_clean, keep_rows = seq_len(nrow(fish_clean)) <= 3, keep_cols = c("species", "length_mm"),
+                   caption = "Kept cells are shaded. Everything else is gray and crossed out.")
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** What are the species and lengths of the Bluegill?
+
+1. **Rows:** a condition, Bluegill only: `fish_clean$species == "Bluegill"`
+2. **Comma**, to move on to the columns.
+3. **Columns:** two names, so wrap them in `c()`: `c("species", "length_mm")`
 
 ```{r indexing-demo, echo=TRUE}
-fish_clean[1, ]
 fish_clean[fish_clean$species == "Bluegill", c("species", "length_mm")]
 ```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_index_steps", M4_GUIDED_INDEX)
+```
+
+### Your turn: fix the subset
+
+First, a quick check:
 
 ```{r, echo=FALSE}
 quiz_question_ui("indexing_quiz", "What does fish_clean[2, \"species\"] return?", c(
@@ -1726,7 +2070,7 @@ quiz_question_ui("indexing_quiz", "What does fish_clean[2, \"species\"] return?"
 ))
 ```
 
-### Practice: fix the subset
+Now the exercise.
 
 This line is meant to return every North Lake fish, with all columns -- but it doesn't run. There are two problems; R's error messages will point you at them one at a time.
 
@@ -1752,11 +2096,42 @@ accordion(
 
 ## Module 4: The pipe operator
 
-The pipe, `|>`, passes the value on its left in as the first argument of the function on its right: `x |> mean()` is the same as `mean(x)`. Chains read left to right, as "then":
+::: {.lesson-goal}
+**Goal:** I can read and write code that passes data from one step to the next with `|>`.
+:::
+
+Real questions take several steps: keep some rows, then group them, then average. The pipe, `|>`, lets you write those steps in the order they happen.
+
+### How it works
+
+- `|>` takes what's on its left and hands it to the function on its right, as that function's first input.
+- `x |> mean()` is the same as `mean(x)`.
+- Read `|>` as **"then"**. `x |> sqrt() |> sum()` means: take `x`, **then** square root it, **then** add it up.
+- Without the pipe, the same code is written inside-out, and has to be read from the middle: `sum(sqrt(x))`.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** add up 2.5, 3.7 and 4.1, then round to a whole number.
+
+1. **Start with the numbers:** `c(2.5, 3.7, 4.1)`
+2. **Then add them up:** `|> sum()` gives 10.3
+3. **Then round:** `|> round()` gives 10
 
 ```{r pipe-demo, echo=TRUE}
-fish_clean$length_mm |> mean(na.rm = TRUE)
+c(2.5, 3.7, 4.1) |> sum() |> round()
 ```
+
+The same thing inside-out is `round(sum(c(2.5, 3.7, 4.1)))`. It works, but it's harder to read.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_pipe_steps", M4_GUIDED_PIPE)
+```
+
+### Your turn: read a pipe
 
 ```{r, echo=FALSE}
 quiz_question_ui("pipe_quiz", "What does c(4, 9, 16) |> sqrt() |> sum() return?", c(
@@ -1769,8 +2144,46 @@ quiz_question_ui("pipe_quiz", "What does c(4, 9, 16) |> sqrt() |> sum() return?"
 
 ## Module 4: Filtering and selecting
 
-- **`filter()`** keeps the rows that match a condition. Give it several conditions separated by commas, and a row has to meet **all** of them.
-- **`select()`** keeps only the columns you name.
+::: {.lesson-goal}
+**Goal:** I can keep only the rows and columns I need.
+:::
+
+A data set usually holds much more than one question needs. Two `dplyr` functions trim it down:
+
+- **`filter()`** keeps the **rows** you want.
+- **`select()`** keeps the **columns** you want.
+
+### How it works
+
+**`filter()`** checks every row against a condition, and keeps the rows where the condition is true. Here, `filter(species == "Bluegill")` keeps the 4 Bluegill rows:
+
+```{r, echo=FALSE}
+highlight_table_ui(fish_clean, keep_rows = fish_clean$species == "Bluegill",
+                   caption = "Kept rows are shaded. Dropped rows are gray and crossed out.")
+```
+
+How to write a condition:
+
+- `==` means "is equal to". It's two equals signs: a single `=` won't work here.
+- `>`, `<`, `>=` and `<=` compare numbers, as in `length_mm > 200`.
+- Text goes in quotes and has to match exactly, capitals included: `"North Lake"`, not `"north lake"`.
+- For two conditions, put a comma between them. A row is kept only if it meets **both**.
+
+**`select()`** keeps only the columns you name. Column names don't need quotes. Here, `select(species, length_mm)` keeps 2 of the 5 columns:
+
+```{r, echo=FALSE}
+highlight_table_ui(fish_clean, keep_cols = c("species", "length_mm"),
+                   caption = "Kept columns are shaded. Dropped columns are gray and crossed out.")
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** Which Bluegill are shorter than 150 mm, and which lake were they caught in?
+
+1. **Start with the data:** `fish_clean |>`. The pipe `|>` hands the data on to the next line.
+2. **Keep the rows** the question is about. It wants Bluegill **and** shorter than 150 mm, so that's two conditions with a comma: `filter(species == "Bluegill", length_mm < 150) |>`
+3. **Keep the columns** the question asks for, which fish and which lake: `select(fish_id, lake_site)`
 
 ```{r filter-select-demo, echo=TRUE}
 fish_clean |>
@@ -1778,9 +2191,26 @@ fish_clean |>
   select(fish_id, lake_site)
 ```
 
-### Practice: filter and select
+Two Bluegill are shorter than 150 mm: fish 2 from North Lake, and fish 10 from South Lake.
+:::
 
-Starting from `fish_clean`, keep only **South Lake** fish **longer than 200 mm**, showing just their `species` and `length_mm`.
+### Try it together
+
+**Question:** Which Yellow Perch were caught in North Lake, and how much did they weigh?
+
+We'll build the answer one small step at a time. Each step is checked as soon as you click **Check**. Here's the data again:
+
+```{r, echo=FALSE}
+highlight_table_ui(fish_clean)
+```
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_filter_steps", M4_GUIDED_FILTER)
+```
+
+### Your turn: filter and select
+
+Now on your own. Starting from `fish_clean`, keep only **South Lake** fish **longer than 200 mm**, showing just their `species` and `length_mm`.
 
 ```{r, echo=FALSE}
 exercise_ui("filter_select_exercise", "fish_clean |>\n  ")
@@ -1804,14 +2234,46 @@ accordion(
 
 ## Module 4: Adding columns and sorting
 
-- **`mutate(new_col = ...)`** adds a column calculated from existing ones.
-- **`arrange(col)`** sorts rows smallest-first; **`arrange(desc(col))`** sorts largest-first.
+::: {.lesson-goal}
+**Goal:** I can add a calculated column and sort the rows.
+:::
+
+Field data often needs new columns worked out from the ones you have, like converting units. Sorting puts the rows you care about at the top.
+
+### How it works
+
+- **`mutate(new_col = calculation)`** adds a column, worked out row by row from existing columns: `mutate(length_cm = length_mm / 10)`.
+- **`arrange(col)`** sorts the rows smallest first, or A to Z for text.
+- **`arrange(desc(col))`** sorts largest first. `desc` is short for "descending".
+- Missing values (`NA`) always go to the bottom, whichever way you sort.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** add each fish's length in centimeters, then put the heaviest fish first.
+
+1. **Start with the data:** `fish_clean |>`
+2. **Add the column:** there are 10 mm in a cm, so `mutate(length_cm = length_mm / 10) |>`
+3. **Sort, largest first:** `arrange(desc(weight_g))`
 
 ```{r mutate-arrange-demo, echo=TRUE}
 fish_clean |>
   mutate(length_cm = length_mm / 10) |>
   arrange(desc(weight_g))
 ```
+
+The new `length_cm` column is at the end, and the 610 g fish is on top.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_mutate_steps", M4_GUIDED_MUTATE)
+```
+
+### Your turn: add a column and sort
+
+First, a quick check:
 
 ```{r, echo=FALSE}
 quiz_question_ui("arrange_na_quiz", "One fish in fish_clean has a missing length_mm. After fish_clean |> arrange(desc(length_mm)), where is it?", c(
@@ -1822,9 +2284,7 @@ quiz_question_ui("arrange_na_quiz", "One fish in fish_clean has a missing length
 ))
 ```
 
-### Practice: add a column and sort
-
-Starting from `fish_clean`, add a column `weight_kg` with each fish's weight in kilograms, then sort so the **longest** fish comes first.
+Now the exercise. Starting from `fish_clean`, add a column `weight_kg` with each fish's weight in kilograms, then sort so the **longest** fish comes first.
 
 ```{r, echo=FALSE}
 exercise_ui("mutate_arrange_exercise", "fish_clean |>\n  ")
@@ -1848,13 +2308,59 @@ accordion(
 
 ## Module 4: Grouping and summarizing
 
-`group_by()` splits the rows into groups, and `summarize()` collapses each group to a single row. `summarize()` can compute several things at once, separated by commas -- and `n()` counts the rows in each group:
+::: {.lesson-goal}
+**Goal:** I can calculate a summary, like an average, for each group.
+:::
+
+Many questions are about groups: the average length **in each lake**, the number of fish **of each species**. Two functions answer them together.
+
+### How it works
+
+1. **`group_by(col)`** splits the rows into groups, one for each value in that column.
+2. **`summarize()`** shrinks each group down to one row of results.
+
+Inside `summarize()`:
+
+- `n()` counts the rows in each group.
+- `mean()`, `min()`, `max()` and `sum()` work on a column, as in `mean(length_mm)`.
+- Several summaries go in at once, separated by commas.
+- Add `na.rm = TRUE` so one missing value doesn't turn a group's answer into `NA`.
+
+Here's the fish data sorted by lake. `group_by(lake_site)` makes two groups: the 5 North Lake rows and the 5 South Lake rows.
+
+```{r, echo=FALSE}
+by_lake <- fish_clean[order(fish_clean$lake_site), ]
+highlight_table_ui(by_lake, groups = by_lake$lake_site,
+                   caption = "Blue rows: the North Lake group. Orange rows, below the thick line: the South Lake group.")
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** How many fish were caught in each lake, and what's the shortest one in each?
+
+1. **Start with the data:** `fish_clean |>`
+2. **One result per lake**, so group by lake: `group_by(lake_site) |>`
+3. **Summarize each group:** count the rows, and find the smallest length, skipping the missing one: `summarize(n_fish = n(), shortest = min(length_mm, na.rm = TRUE))`
 
 ```{r group-summarize-demo, echo=TRUE}
 fish_clean |>
   group_by(lake_site) |>
   summarize(n_fish = n(), shortest = min(length_mm, na.rm = TRUE))
 ```
+
+Ten rows went in. Two came out, one per lake.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_group_steps", M4_GUIDED_GROUP)
+```
+
+### Your turn: summarize by species
+
+First, a quick check:
 
 ```{r, echo=FALSE}
 quiz_question_ui("group_count_quiz", "How many rows does fish_clean |> group_by(species, lake_site) |> summarize(n = n()) return? (Scroll up to the data if you need to.)", c(
@@ -1865,9 +2371,7 @@ quiz_question_ui("group_count_quiz", "How many rows does fish_clean |> group_by(
 ))
 ```
 
-### Practice: summarize by species
-
-Starting from `fish_clean`, find each species' heaviest weight (as `max_weight`) and number of fish (as `n_fish`). Every species should end up with a real number -- check your output.
+Now the exercise. Starting from `fish_clean`, find each species' heaviest weight (as `max_weight`) and number of fish (as `n_fish`). Every species should end up with a real number -- check your output.
 
 ```{r, echo=FALSE}
 exercise_ui("group_summarize_exercise", "fish_clean |>\n  ")
@@ -1891,6 +2395,16 @@ accordion(
 
 ## Module 4: Handling missing data
 
+::: {.lesson-goal}
+**Goal:** I can spot missing values and handle them so they don't spoil my results.
+:::
+
+Field data almost always has gaps: a scale that wasn't working, a sample that got lost. R marks a missing value as `NA`. If you ignore them, they quietly change your answers.
+
+### How it works
+
+Start with a prediction:
+
 ```{r, echo=FALSE}
 quiz_question_ui("na_quiz", "What does mean(c(10, NA, 30)) return, without any extra arguments?", c(
   "20" = "wrong_20",
@@ -1899,11 +2413,40 @@ quiz_question_ui("na_quiz", "What does mean(c(10, NA, 30)) return, without any e
 ))
 ```
 
-There are two ways to deal with `NA`: tell the function to skip it (`na.rm = TRUE`), or remove the incomplete rows first. `is.na(x)` is `TRUE` wherever `x` is missing and `!` means "not", so `filter(!is.na(x))` keeps only complete rows:
+R can't average a number it doesn't know, so most calculations return `NA` if any value is missing. There are two fixes:
+
+1. **Tell the function to skip missing values:** add `na.rm = TRUE`, as in `mean(x, na.rm = TRUE)`.
+2. **Remove the incomplete rows first:** `filter(!is.na(x))`. Here `is.na(x)` is `TRUE` where `x` is missing, and `!` means "not", so this keeps the rows where `x` is **not** missing.
+
+Here's the data again. Fish 4 has no length, and fish 3 and 9 have no weight:
+
+```{r, echo=FALSE}
+highlight_table_ui(fish_clean)
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** What's the average fish length?
+
+1. **Try the plain mean.** It comes out `NA`, because fish 4's length is missing.
+2. **Fix 1, skip the missing value:** add `na.rm = TRUE`.
+3. **Fix 2, remove the incomplete row first.** Then check how many rows are left: 9 of the 10.
 
 ```{r na-demo, echo=TRUE}
-fish_clean |> filter(!is.na(weight_g))
+mean(fish_clean$length_mm)
+mean(fish_clean$length_mm, na.rm = TRUE)
+fish_clean |> filter(!is.na(length_mm)) |> nrow()
 ```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_na_steps", M4_GUIDED_NA)
+```
+
+### Your turn: fix the missing averages
 
 Missing values can also sneak *into* results. Look closely at the data before answering this one:
 
@@ -1916,9 +2459,7 @@ quiz_question_ui("bracket_na_quiz", "How many rows does fish_clean[fish_clean$le
 ))
 ```
 
-### Practice: fix the missing averages
-
-This code should give the average weight of each species, but two of the three come out `NA`. Fix it by **removing the incomplete rows with `filter()`** before averaging (not with `na.rm`).
+Now the exercise. This code should give the average weight of each species, but two of the three come out `NA`. Fix it by **removing the incomplete rows with `filter()`** before averaging (not with `na.rm`).
 
 ```{r, echo=FALSE}
 exercise_ui("na_handling_exercise", "fish_clean |>\n  group_by(species) |>\n  summarize(avg_weight = mean(weight_g))")
@@ -1942,7 +2483,58 @@ accordion(
 
 ## Module 4: Putting it together
 
-### Practice: debug a pipeline
+::: {.lesson-goal}
+**Goal:** I can find and fix mistakes in someone else's code by checking each step against the question.
+:::
+
+Code that runs isn't always right. A pipeline with a wrong step can give a believable answer to the wrong question, with no error at all. Most of real R work is reading and fixing code like this.
+
+### How it works
+
+1. **Break the question into pieces.** Which rows? Grouped by what? Which summary? What order?
+2. **Match each line of code to one piece.** Each `dplyr` line usually does one job.
+3. **Check each line against its piece.** If you're unsure, run the pipeline one line at a time and look at the output after each step.
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** Which Bluegill weigh at least 42 g, heaviest first? Someone wrote:
+
+```r
+fish_clean |>
+  filter(species == "bluegill", weight_g >= 42) |>
+  arrange(weight_g)
+```
+
+1. **Pieces of the question:** rows = Bluegill weighing at least 42 g. Order = heaviest first.
+2. **`filter()` line:** `"bluegill"` has a small b, but the data says `"Bluegill"`. Text has to match exactly, so this keeps **zero** rows. That's bug 1.
+3. **`arrange()` line:** `arrange(weight_g)` puts the lightest first. Heaviest first needs `desc()`. That's bug 2.
+
+The fixed code:
+
+```{r debug-worked, echo=TRUE}
+fish_clean |>
+  filter(species == "Bluegill", weight_g >= 42) |>
+  arrange(desc(weight_g))
+```
+:::
+
+### Try it together
+
+**Question:** How many fish of each species were caught in South Lake? Someone wrote this. It runs, but it gives the wrong answer:
+
+```r
+fish_clean |>
+  filter(lake_site == "North Lake") |>
+  group_by(lake_site) |>
+  summarize(n_fish = n())
+```
+
+```{r, echo=FALSE}
+guided_steps_ui("m4_debug_steps", M4_GUIDED_DEBUG)
+```
+
+### Your turn: debug a pipeline
 
 Someone wrote this to answer: *"Ignoring fish with no recorded length, what's the average length in each lake, highest first?"* It runs, but the answer is wrong. There are three bugs -- find and fix all of them. Check each line against the question.
 
@@ -1967,6 +2559,24 @@ accordion(
 ```
 
 ## Module 4: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can clean up a messy data table in R and write step-by-step code that answers a question about it, like "what's the average fish length in each lake?"
+
+**Check yourself.** Can you:
+
+- check what's in a data table before changing anything, including how many values are missing?
+- give columns clear, consistent names?
+- pull out specific rows and columns with square brackets?
+- read and write code that passes data from one step to the next with `|>`?
+- keep only the rows and columns you need?
+- add a calculated column and sort the rows?
+- calculate a summary, like an average, for each group?
+- spot missing values and handle them so they don't spoil your results?
+- find and fix mistakes in someone else's code by checking each step against the question?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps.
+:::
 
 **If you remember only a few things from this module:**
 
@@ -3480,11 +4090,6 @@ sketch_exercise_server(input, output, session, "ml_logistic", "module8_logistic_
 
 ## Module 8: Welcome to machine learning
 
-<style>
-.worked-example { border-left: 4px solid #2166ac; background: #f3f7fb; padding: 10px 16px 4px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
-.worked-example table { background: white; }
-</style>
-
 This module starts the machine learning part of the course. **Machine learning** means learning a rule from examples instead of writing the rule by hand. You've already done it: `lm()` in Module 6 learned a slope from fish data.
 
 Two running examples come up again and again:
@@ -4019,45 +4624,80 @@ quiz_question_server(input, output, session, "m10_limit_quiz", module_number = 1
 ))
 
 sketch_exercise_server(input, output, session, "ml_forward_pass", "module10_forward_pass", "tutor_accordion_m10_1", ML_SPECS$forward_pass)
+guided_steps_server(input, output, session, "m10_forward_steps", ML_GUIDED$forward_pass)
+guided_steps_server(input, output, session, "m10_gradient_steps", ML_GUIDED$gradient)
+guided_steps_server(input, output, session, "m10_car_steps", ML_GUIDED$car)
+guided_steps_server(input, output, session, "m10_curves_steps", ML_GUIDED$curves)
+guided_steps_server(input, output, session, "m10_when_steps", ML_GUIDED$when)
 sketch_exercise_server(input, output, session, "ml_gradient", "module10_gradient_descent", "tutor_accordion_m10_2", ML_SPECS$gradient)
 ml_mountain_server(input, output)
 ```
 
 ## Module 10: From one neuron to a network
 
-Remember the diagram of a linear model at the end of Module 8? Each input times a weight, all added up. That's one **neuron**. A **neural network** is layers of them: the outputs of one layer are the inputs to the next.
+::: {.lesson-goal}
+**By the end of this module:** I can work out by hand how a small neural network turns inputs into a prediction, and explain how training changes its weights to make better predictions.
 
-There's one more ingredient. Between layers, each neuron passes its sum through an **activation**. The most common is **ReLU**: negative numbers become 0, positive numbers pass through unchanged.
+**This topic:** I can calculate what a neuron puts out, with and without ReLU, and push numbers through a small network.
+:::
+
+A neural network is built from simple pieces called **neurons**. You've already met one: the linear model diagram at the end of Module 8, where each input is multiplied by a weight and the results are added up.
+
+### How it works
+
+A neuron does three things:
+
+1. **Multiply** each input by the weight on its arrow.
+2. **Add** the results. This total is the neuron's **weighted sum**.
+3. **Apply ReLU.** If the weighted sum is negative, it becomes 0. If it's positive, it stays the same.
 
 ```{r, echo=FALSE, fig.width=6, fig.height=3.6}
 ml_show(ml_viz_relu(), 6)
 ```
 
-Pushing inputs through the layers to get an output is the **forward pass**. Here's one neuron with made-up numbers: inputs 3 and 2, weights 1 and -2. Weighted sum: 3 × 1 + 2 × (-2) = -1. After ReLU: 0.
+For example, take inputs 3 and 2 with weights 1 and -2. The weighted sum is 3 × 1 + 2 × (-2) = -1. That's negative, so ReLU turns it into 0.
+
+A **network** connects neurons in layers. What comes out of one layer goes into the next. Working out the output from the inputs, one layer at a time, is called the **forward pass**.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+**Worked example:** inputs **I1 = 1** and **I2 = 3**, two hidden neurons, one output.
 
-A smaller network: inputs **I1 = 1** and **I2 = 3**, two hidden neurons, one output.
+```{r, echo=FALSE, fig.width=6.5, fig.height=3.4}
+ml_show(ml_viz_small_net(c(1, 3), list(c(2, -1), c(1, 1)), c(3, 0.5)), 6.5)
+```
 
-To get a hidden neuron's weighted sum, find the arrows going **into** it. Multiply each arrow's input by the arrow's weight, then add.
+**Step 1: the hidden neurons.** For each one, find the arrows going **into** it. Multiply each input by its arrow's weight, add, then apply ReLU.
 
 | neuron | weights into it | weighted sum | after ReLU |
 |---|---|---|---|
 | H1 | 2 from I1, -1 from I2 | 1 × 2 + 3 × (-1) = -1 | 0 |
 | H2 | 1 from I1, 1 from I2 | 1 × 1 + 3 × 1 = 4 | 4 |
 
-The output does the same thing with the hidden values. Here, the weights into the output are 3 (from H1) and 0.5 (from H2):
+**Step 2: the output.** Do the same with the hidden values. The weights into the output are 3 (from H1) and 0.5 (from H2):
 
 - With ReLU: 0 × 3 + 4 × 0.5 = **2**
 - Without ReLU (use the weighted sums): -1 × 3 + 4 × 0.5 = **-1**
 
-ReLU switched off **H1**, the neuron whose sum was negative.
+ReLU switched off **H1**, the neuron whose sum was negative, and that changed the output.
 :::
 
-### Practice: push numbers through a network
+### Try it together
 
-This network has 2 inputs, 3 hidden neurons and 1 output. The weight on each arrow multiplies the value flowing along it. Fill in the tables, then click the hidden node(s) that ReLU switches off.
+A new network. We'll go through it one small step at a time. Each step is checked as soon as you click **Check**.
+
+```{r, echo=FALSE, fig.width=6.5, fig.height=3.4}
+ml_show(ml_viz_small_net(c(3, 1), list(c(1, 2), c(-2, 1)), c(0.5, 1)), 6.5)
+```
+
+```{r, echo=FALSE}
+guided_steps_ui("m10_forward_steps", ML_GUIDED$forward_pass)
+```
+
+### Your turn: push numbers through a network
+
+Now a bigger network on your own: 2 inputs, 3 hidden neurons and 1 output. Fill in the tables, then click the hidden node(s) that ReLU switches off.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_forward_pass", ML_SPECS$forward_pass)
@@ -4073,30 +4713,57 @@ ml_module_chat(10, "a")
 
 ## Module 10: Learning means walking downhill
 
-Where do the weights come from? Training starts with **random** weights and adjusts them, over and over, to shrink the **loss** -- one number for how wrong the network is (for example, the total of squared misses from Module 8).
+::: {.lesson-goal}
+**Goal:** I can take gradient descent steps by hand, and explain what the step size does.
+:::
 
-To know which way to adjust a weight, training uses the **slope** of the loss: if raising the weight makes the loss go up, lower it, and the other way around. Each step:
+Where do a network's weights come from? Training starts with **random** weights, then adjusts them over and over so the network gets less wrong.
 
-**new weight = weight - step size × slope**
+### How it works
 
-That's **gradient descent**. The step size (also called the *learning rate*) is a setting you choose.
+Training measures how wrong the network is with one number, the **loss**. An example is the total of squared misses from Module 8. Lower is better.
+
+For each weight, training checks the **slope** of the loss: does raising this weight make the loss go up, or down?
+
+- If the slope is **positive**, raising the weight makes things worse, so lower it.
+- If the slope is **negative**, raise it.
+
+Each step moves the weight a little way downhill:
+
+1. **slope** at the current weight
+2. **change** = step size × slope
+3. **new weight** = weight - change
+
+Repeating this is called **gradient descent**. The **step size** (also called the *learning rate*) is a setting you choose. Steeper slopes give bigger changes, so the steps shrink as the weight nears the bottom.
+
+```{r, echo=FALSE, fig.width=6, fig.height=3.6}
+ml_show(ml_viz_downhill(), 6.5)
+```
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-A different bowl: loss = **(weight - 5)²**, with its bottom at 5. Its slope is **2 × (weight - 5)**. Start at weight 1, with a step size of 0.1.
+**Worked example:** loss = **(weight - 5)²**, a bowl with its bottom at 5. Its slope is **2 × (weight - 5)**. Start at weight 1, with a step size of 0.1.
 
 | step | weight now | slope = 2 × (weight - 5) | change = 0.1 × slope | new weight = weight - change |
 |---|---|---|---|---|
 | 1 | 1 | 2 × (1 - 5) = -8 | 0.1 × -8 = -0.8 | 1 - (-0.8) = 1.8 |
 | 2 | 1.8 | 2 × (1.8 - 5) = -6.4 | -0.64 | 1.8 - (-0.64) = 2.44 |
 
-Watch the signs. Left of the bottom the slope is negative, and subtracting a negative change moves the weight **up**, toward the bottom. Each step is smaller than the last, because the slope gets flatter near the bottom.
+Watch the signs. Left of the bottom the slope is negative, and taking away a negative change moves the weight **up**, toward the bottom. The second step is smaller than the first, because the slope is flatter closer to the bottom.
 
 Each step's "weight now" is the previous step's new weight.
 :::
 
-### Practice: take the steps yourself
+### Try it together
+
+A new bowl: loss = **(weight - 2)²**, with its bottom at 2. Its slope is **2 × (weight - 2)**. This time the weight starts on the **right** side of the bottom.
+
+```{r, echo=FALSE}
+guided_steps_ui("m10_gradient_steps", ML_GUIDED$gradient)
+```
+
+### Your turn: take the steps yourself
 
 The loss for one weight is **(weight - 3)² + 1**, a bowl with its bottom at weight 3. Its slope at any weight is **2 × (weight - 3)**. Starting at weight 0, first **predict**: click where you think the weight will be after 4 steps with a step size of 0.25, and lock it in. Then work the steps out, for two different step sizes.
 
@@ -4114,11 +4781,39 @@ ml_module_chat(10, "b")
 
 ## Module 10: Getting stuck: the climbing car
 
-That bowl had one bottom. Real networks have millions of weights, and their loss has countless dips and bumps. A training run that only follows the slope can **settle in a dip that isn't the lowest one** -- a *local* optimum instead of the *global* one.
+::: {.lesson-goal}
+**Goal:** I can explain why training can get stuck on a "side hill", and how starting from several places helps.
+:::
 
-Picture it upside down, as a car driving up a mountain where "higher" means "better model". The car can only see one step to each side. It drives toward whichever is higher, and stops when neither is.
+The bowls so far had one bottom, so walking downhill always found it. Real networks have millions of weights, and their loss has countless dips and bumps. Training can **settle in a dip that isn't the lowest one**. That's called a *local* optimum, as opposed to the best one, the *global* optimum.
 
-Move the starting spot and step size, and watch where the car ends up.
+### How it works
+
+Picture it upside down, as a car driving up a mountain, where "higher" means "better model". The car follows one rule:
+
+1. Look **one step** to the left and **one step** to the right.
+2. Drive to whichever is higher.
+3. Stop when neither is higher.
+
+The car never sees the whole mountain, only one step around itself. So if it starts near a small side hill, it climbs that hill and stops at the top of it, even though a much higher peak is nearby.
+
+### Watch it done
+
+::: {.worked-example}
+**Worked example:** start at position **10**, with a step size of **0.5**.
+
+```{r, echo=FALSE, fig.width=7, fig.height=4.1}
+ml_show(ml_mountain_plot(10, 0.5, FALSE), 7)
+```
+
+1. From 10, one step left (9.5) and one step right (10.5) are both **lower**.
+2. So the car stops right where it started. It's on a side hill.
+3. The true top (gold triangle) is near 8, but the car can't see past one step, so it never finds it.
+:::
+
+### Try it together
+
+Now drive the car yourself. Move the sliders, read the plot's title, then answer each step below.
 
 ```{r, echo=FALSE}
 htmltools::tagList(
@@ -4132,7 +4827,11 @@ htmltools::tagList(
 )
 ```
 
-Things to try: start at 2, then at 6. Make the steps bigger. Then turn on several starts.
+```{r, echo=FALSE}
+guided_steps_ui("m10_car_steps", ML_GUIDED$car)
+```
+
+### Your turn: fix a stuck car
 
 ```{r, echo=FALSE}
 quiz_question_ui("m10_mountain_quiz", "Starting at position 2 with a step size of 0.5, the car stops on a small hill. What's the most reliable fix?", c(
@@ -4151,13 +4850,50 @@ ml_module_chat(10, "c")
 
 ## Module 10: Training curves
 
-One pass through all the training data is an **epoch**. During training, people track the loss on the training data **and** on held-out **validation** data after every epoch:
+::: {.lesson-goal}
+**Goal:** I can read training curves and say when training should stop.
+:::
+
+Training takes many rounds. A **training curve** shows how wrong the network is after each round, so you can see when to stop.
+
+### How it works
+
+- One pass through all the training data is called an **epoch**.
+- After every epoch, people measure the error on two sets of data:
+  - the **training data**, which the network learns from
+  - the **validation data**, held back so the network never learns from it. This shows how the network does on new data.
+- Training error almost always keeps falling.
+- Validation error falls at first. Then it turns back up once the network starts **memorizing** the training data instead of learning general patterns.
+- **Early stopping** means keeping the weights from the epoch where validation error was lowest.
+
+### Watch it done
+
+::: {.worked-example}
+**Worked example:** a network trained for 10 epochs. The error after each one:
+
+| epoch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| training error | 9.0 | 7.1 | 5.6 | 4.5 | 3.7 | 3.1 | 2.7 | 2.4 | 2.2 | 2.0 |
+| validation error | 9.4 | 7.6 | 6.3 | 5.4 | 4.9 | 5.0 | 5.3 | 5.8 | 6.4 | 7.1 |
+
+1. **Training error** goes down every epoch, all the way to 2.0.
+2. **Validation error** goes down until epoch 5 (4.9), then back up.
+3. After epoch 5 the network is memorizing, so **keep the weights from epoch 5**, not epoch 10.
+:::
+
+### Try it together
+
+The same idea, read from a plot of a longer training run:
 
 ```{r, echo=FALSE, fig.width=7.5, fig.height=4.2}
-ml_show(ml_viz_training_curves(), 7.5)
+ml_show(ml_viz_training_curves(show_stop = FALSE), 7.5)
 ```
 
-Training error almost always keeps falling. Validation error falls, then turns back up once the network starts memorizing. **Early stopping** keeps the weights from the epoch where validation error was lowest.
+```{r, echo=FALSE}
+guided_steps_ui("m10_curves_steps", ML_GUIDED$curves)
+```
+
+### Your turn: what's happening?
 
 ```{r, echo=FALSE}
 quiz_question_ui("m10_curves_quiz", "Training error is still falling, but validation error has risen for the last 20 epochs. What's happening, and what should you do?", c(
@@ -4174,10 +4910,18 @@ ml_module_chat(10, "d")
 
 ## Module 10: When to use it, and when not
 
+::: {.lesson-goal}
+**Goal:** I can decide whether a neural network fits a problem, and name its main limitations.
+:::
+
+Neural networks are powerful, but they aren't always the best choice. A few questions about the data and the goal usually settle it.
+
+### How it works
+
 **Good data for neural networks:**
 
-- **Lots** of labeled examples -- thousands at least, often millions.
-- Complex, tangled patterns: images, sequences, sound, text, or many interacting inputs.
+- **Lots** of labeled examples: thousands at least, often millions.
+- Complex, tangled patterns: images, sequences, sound, text, or many inputs that affect each other.
 - Problems where accuracy matters more than a simple explanation.
 
 **Limitations:**
@@ -4185,8 +4929,27 @@ ml_module_chat(10, "d")
 - **Data-hungry.** On small tables, a linear model or a forest usually does as well or better.
 - **Many settings** to choose (layers, neurons, step size, epochs), and training can be slow and costly.
 - **Hard to explain.** Thousands of weights don't give a simple "this much per unit" answer.
-- **Training can get stuck** or land somewhere different each run, because it starts from random weights.
+- **Training can get stuck**, or end up somewhere different each run, because it starts from random weights.
 - **Overfits** easily without validation data and early stopping.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a wildlife team has 50,000 recorded bird calls, each labeled with the species. They want to identify the species in new recordings automatically.
+
+1. **How many labeled examples?** 50,000. That's plenty for a neural network.
+2. **How complex is the pattern?** Sound is complex: pitch, rhythm and timing all matter together.
+3. **Do they need a simple explanation?** No. They need the right species, not a "this much per unit" rule.
+4. **Decision:** a neural network fits well here.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m10_when_steps", ML_GUIDED$when)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m10_data_quiz", "Which of these is the best fit for a neural network?", c(
@@ -4211,6 +4974,20 @@ ml_module_chat(10, "e")
 ```
 
 ## Module 10: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can work out by hand how a small neural network turns inputs into a prediction, and explain how training changes its weights to make better predictions.
+
+**Check yourself.** Can you:
+
+- calculate what a neuron puts out, with and without ReLU, and push numbers through a small network?
+- take gradient descent steps by hand, and explain what the step size does?
+- explain why training can get stuck on a "side hill", and how starting from several places helps?
+- read training curves and say when training should stop?
+- decide whether a neural network fits a problem, and name its main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
 
 **If you remember only a few things from this module:**
 
