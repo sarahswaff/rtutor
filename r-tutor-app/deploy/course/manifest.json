@@ -2898,13 +2898,16 @@
   },
   "files": {
     "course.Rmd": {
-      "checksum": "5a17cfead8c2bc41c89dbdc856ed927c"
+      "checksum": "90704c5d7537c3f5c817a0062a47ddf5"
     },
     "R/db_utils.R": {
       "checksum": "03994e92f12508d4f4688cc38f741ee1"
     },
+    "R/ml_modules.R": {
+      "checksum": "871e6334033b5b1f048ff6d5b85f3018"
+    },
     "R/tutor_utils.R": {
-      "checksum": "c657305eb8ee5860e50b63e8e760e78b"
+      "checksum": "d8eb9a4891420698801eda64ba41848b"
     }
   },
   "users": null
