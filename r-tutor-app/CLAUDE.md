@@ -1311,6 +1311,10 @@ future module:
      rendered course, so ML topics/quizzes show real names). Both need redeploying on
      Connect Cloud. `R/dashboard_demo_data.R` now scales difficulty and dates to however
      many modules exist (it assumed 6 before).
+   - Extra practice for the ML modules: app owner's decision (2026-12-03) is to keep Module 7
+     exactly as is (practice for Modules 2-6, not moved or renumbered) and add a SEPARATE
+     extra-practice set for the ML modules later -- likely repeatable hand calculations with
+     fresh numbers, which needs a new "enter a number" question type.
    - Decide the ML modules' order relative to Modules 6-7, and get advisor sign-off on the
      methods list.
 22. Remaining:
