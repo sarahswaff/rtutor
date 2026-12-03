@@ -2898,7 +2898,7 @@
   },
   "files": {
     "course.Rmd": {
-      "checksum": "6a6c9390c1215c30628d2fff36a8562f"
+      "checksum": "975d2ffb540bd98b5ddb43bba8eac6a2"
     },
     "R/db_utils.R": {
       "checksum": "03994e92f12508d4f4688cc38f741ee1"
@@ -2907,7 +2907,7 @@
       "checksum": "9e54ae27079b1b9b97be443e2d264ba1"
     },
     "R/tutor_utils.R": {
-      "checksum": "6e3304ce5f1ad197c1f03435df9b916b"
+      "checksum": "8732ca1fe76d3569078f142967aa4666"
     }
   },
   "users": null

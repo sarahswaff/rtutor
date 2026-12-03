@@ -1437,8 +1437,10 @@ module_sidebar_ui <- function(titles) {
 # Rebuilt topics follow one shape (see CLAUDE.md, "Lesson template"):
 # goal -> what it is -> how it works -> worked example ("Watch it done") ->
 # guided steps ("Try it together") -> the graded exercise ("Your turn").
-# lesson_styles_ui() goes once in course.Rmd's top tagList; the goal and
-# worked-example boxes are plain pandoc fenced divs (::: {.lesson-goal}).
+# lesson_styles_ui() goes once in course.Rmd's top tagList; the goal,
+# recap ("Before you start") and worked-example boxes are plain pandoc fenced
+# divs (::: {.lesson-goal}, ::: {.lesson-recap}, ::: {.worked-example}).
+# .pane-grid draws Module 1's four-pane RStudio picture.
 
 lesson_styles_ui <- function() {
   htmltools::tagList(
@@ -1464,6 +1466,9 @@ lesson_styles_ui <- function() {
 .hl-table tr.hl-g1 td { background: #dbeaf7; }
 .hl-table tr.hl-g2 td { background: #fde3c8; }
 .hl-table tr.hl-gstart td { border-top: 3px solid #333; }
+.lesson-recap { border-left: 4px solid #6a51a3; background: #f4f2f9; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
+.pane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 560px; margin: 8px 0 14px 0; }
+.pane-grid > div { border: 2px solid #8a8a8a; border-radius: 4px; padding: 8px 10px; background: white; min-height: 4.5em; }
 ")),
     htmltools::tags$script(htmltools::HTML("
 (function() {

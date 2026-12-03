@@ -49,6 +49,53 @@ evaluate_name_exercise <- function(result, stage) {
 
   list(passed = passed, message = feedback_message)
 }
+
+# "Try it together" steps for Module 1 (guided_steps_ui() in R/tutor_utils.R).
+# Each uses a different situation from its topic's worked example and quiz.
+M1_PANE_CHOICES <- c(
+  "Source (top left)" = "source",
+  "Console (bottom left)" = "console",
+  "Environment (top right)" = "environment",
+  "Files / Plots / Packages / Help (bottom right)" = "files"
+)
+
+M1_GUIDED_PANES <- list(
+  list(type = "choice", answer = "console", choices = M1_PANE_CHOICES,
+       prompt = "You type `10 / 4` and press Enter. Which pane shows the answer, `[1] 2.5`?",
+       hint = "Which pane runs code the moment you press Enter?",
+       success = "Right: the Console runs code and shows the answer right below it."),
+  list(type = "choice", answer = "source", choices = M1_PANE_CHOICES,
+       prompt = "You want to save some code so you can run it again next week. Which pane do you write it in?",
+       hint = "Anything typed in the Console is gone once you close RStudio. Which pane holds files you can save?",
+       success = "Right: the Source pane holds scripts, which you can save and run again."),
+  list(type = "choice", answer = "files", choices = M1_PANE_CHOICES,
+       prompt = "You run `?mean` to read about the `mean()` function. Which pane opens the help page?",
+       hint = "Help pages open in the pane that also shows files, plots and packages.",
+       success = "Right: help pages open in the bottom-right pane, in its Help tab.")
+)
+
+M1_GUIDED_WD <- list(
+  list(type = "choice", answer = "right",
+       choices = c("read.csv(\"flow.csv\")" = "right",
+                   "read.csv(\"streams/flow.csv\")" = "extra",
+                   "read.csv(\"C:/Users/ana\")" = "folder"),
+       prompt = "`getwd()` prints `C:/Users/ana/streams`. The file `flow.csv` sits right inside that folder. Which line reads it?",
+       hint = "The path starts **inside** the working directory, so don't repeat the working directory's own name.",
+       success = "Right: the file is right inside the working directory, so its name is the whole path."),
+  list(type = "choice", answer = "right",
+       choices = c("read.csv(\"temps.csv\")" = "noFolder",
+                   "read.csv(\"2024/temps.csv\")" = "right",
+                   "read.csv(\"streams/2024/temps.csv\")" = "extra"),
+       prompt = "Now `temps.csv` is inside a folder called `2024`, which is inside `C:/Users/ana/streams`. Which line reads it?",
+       hint = "Start at the working directory, then name each folder you go into before the file name.",
+       success = "Right: from the working directory, go into `2024`, then the file."),
+  list(type = "choice", answer = "relative",
+       choices = c("Relative: it starts from the working directory" = "relative",
+                   "Not relative: it's the full address of the file" = "full"),
+       prompt = "Is `\"2024/temps.csv\"` a relative path?",
+       hint = "Does it start with a drive letter, like `C:/`?",
+       success = "Right: no drive letter, so it's relative. It works on any computer where the project folder is the working directory.")
+)
 ```
 
 ```{r, context="server"}
@@ -197,6 +244,9 @@ quiz_question_server(input, output, session, "wd_quiz", module_number = 1, list(
 # provides -- a deliberate simplification for this trivial one-line
 # exercise, not a general-purpose code editor replacement.
 
+guided_steps_server(input, output, session, "m1_panes_steps", M1_GUIDED_PANES)
+guided_steps_server(input, output, session, "m1_wd_steps", M1_GUIDED_WD)
+
 gate_register_exercise(session, "name_exercise", "module1_name_check", "tutor_accordion_m1_1")
 
 observeEvent(input$name_exercise_reset, {
@@ -260,27 +310,42 @@ tagList(
 uiOutput("welcome_back_banner")
 ```
 
-This course gets you ready to use R in the rest of the class. The goal isn't to make you a programmer -- most of the code you'll work with later will come from your instructor or an AI assistant. The goal is that you can **run that code, read what it tells you, and catch it when it's wrong**.
+::: {.lesson-goal}
+**By the end of this module:** I can install R and RStudio, find my way around RStudio's panes, run a first line of code, and tell which folder R reads my files from.
+:::
+
+::: {.lesson-recap}
+**Before you start:** this is the first module, so you don't need anything from earlier. You need a computer you're allowed to install programs on.
+:::
+
+This course gets you ready to use R in the rest of the class. You won't need to become a programmer. Most of the code you'll use later will come from your instructor or an AI (artificial intelligence) assistant. The goal is that you can **run that code, read what it tells you, and catch it when it's wrong**.
 
 Go through the modules in order. Everything is explained from the beginning, and nothing assumes you've seen code before.
 
-How it works:
+How the course works:
 
-- **Quizzes** ask you to predict what code will do. Answer before you scroll back up to check -- the first try is the one that tells you whether you've got it.
+- **Goals.** Each module starts with what you'll be able to do by the end. Each topic has its own smaller goal.
+- **Before you start.** From Module 2 on, this box lists what you'll need from earlier modules, with links back if you want a refresher.
+- **Most topics go in four steps:** **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go; miss one twice and **Show me** gives you the answer), and **Your turn** (a quiz or exercise on your own).
+- **Quizzes** ask you to predict what code will do. Answer before you scroll back up to check: the first try tells you whether you've got it.
 - **Exercises** have you write, fix, or finish real R code, and check it when you click **Submit Answer**. Submit as often as you like.
 - **The course opens up as you go.** Each quiz needs a correct answer and each exercise needs to pass before the next part appears. If an exercise has you truly stuck, the course will let you move on after several honest tries.
 - **Ask the Tutor** sits under every exercise. It's an AI tutor that sees your latest attempt -- use it whenever you're stuck *or* curious, before or after submitting. It will help you get there rather than hand you the answer.
 
-Nothing in this module involves writing R code yet -- that starts in Module 2.
+You'll run your first line of code in this module, once R is installed.
 
 ## Module 1: Installing R and RStudio
+
+::: {.lesson-goal}
+**Goal:** I can install R and then RStudio, and check that they work together.
+:::
 
 R and RStudio are two different pieces of software that work together:
 
 - **R** is the actual programming language -- the engine that runs your code.
 - **RStudio** is an *interface* for working with R more comfortably -- it doesn't replace R, it sits on top of it.
 
-You install them in that order: R first (from CRAN), then RStudio (from posit.co), since RStudio needs an existing R installation to attach to.
+You install them in that order: R first (from CRAN, the Comprehensive R Archive Network), then RStudio (from posit.co), since RStudio needs an existing R installation to attach to.
 
 ```{r, echo=FALSE}
 quiz_question_ui("install_quiz", "Which of these is true about the relationship between R and RStudio?", c(
@@ -367,7 +432,7 @@ and press **Enter**. You should see:
 [1] 4
 ```
 
-That confirms R and RStudio are both installed and talking to each other correctly.
+The `[1]` just means "this is the first value of the answer." That confirms R and RStudio are both installed and talking to each other correctly.
 
 ```{r, echo=FALSE}
 quiz_question_ui("first_check_quiz", "You open RStudio, type 2 + 2 in the Console, and press Enter -- but instead of [1] 4, you get an error like \"R version not found\" or the Console looks broken. What's the most likely explanation?", c(
@@ -379,12 +444,41 @@ quiz_question_ui("first_check_quiz", "You open RStudio, type 2 + 2 in the Consol
 
 ## Module 1: The RStudio panes
 
-When you open RStudio, you'll typically see four panes:
+::: {.lesson-goal}
+**Goal:** I can find RStudio's four panes and say what each one is for.
+:::
 
-- **Source** (top-left) -- where you write and edit scripts
-- **Console** (bottom-left) -- where code actually runs, one command at a time
-- **Environment / History** (top-right) -- shows the objects you've created and what you've run
-- **Files / Plots / Packages / Help** (bottom-right) -- a multi-purpose pane for browsing files, viewing plots, managing packages, and reading documentation
+RStudio splits its window into four panes. Knowing which is which tells you where to type your code and where to look for the answer.
+
+### How it works
+
+<div class="pane-grid">
+<div><strong>Source</strong> (top left)<br>Write and save <em>scripts</em>: files of code you can run again later.</div>
+<div><strong>Environment / History</strong> (top right)<br>Lists the things you've stored in R, and what you've run.</div>
+<div><strong>Console</strong> (bottom left)<br>Runs code the moment you press Enter, and shows the answer.</div>
+<div><strong>Files / Plots / Packages / Help</strong> (bottom right)<br>Your files, the plots you make, your installed add-ons, and help pages.</div>
+</div>
+
+The Source pane only appears once you open a script (File > New File > R Script). Your panes may be arranged a little differently, but their jobs are the same.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** work out 3 × 4, and keep the code so you can run it again later.
+
+1. **Open a script:** File > New File > R Script. A blank file opens in the **Source** pane.
+2. **Write the code:** type `3 * 4`. In R, `*` means "times."
+3. **Run it:** with your cursor on that line, press **Ctrl+Enter** (Cmd+Return on a Mac). RStudio sends the line to the **Console**, which shows `[1] 12`.
+4. **Save it:** File > Save. The script stays in the Source pane, ready to run again any time.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m1_panes_steps", M1_GUIDED_PANES)
+```
+
+### Your turn: find the plot
 
 ```{r, echo=FALSE}
 quiz_question_ui("panes_quiz", "If you want to see a plot you just created, which pane would you look at?", c(
@@ -397,11 +491,46 @@ quiz_question_ui("panes_quiz", "If you want to see a plot you just created, whic
 
 ## Module 1: Working directory
 
-Your **working directory** is the folder R treats as "home base." When code names a file, like `read.csv("birds.csv")`, R looks for it starting from that folder. `getwd()` ("get working directory") prints which folder that is.
+::: {.lesson-goal}
+**Goal:** I can tell which folder R reads my files from, and write the path to a file from there.
+:::
 
-A file path *without* a drive letter at the front is **relative**: it starts from the working directory. So if the working directory is `C:/Users/sam/Documents`, then `"data/birds.csv"` means `C:/Users/sam/Documents/data/birds.csv`.
+When code opens a file, R has to know where to look. Getting this wrong is one of the most common reasons someone else's script won't run on your computer.
 
-The most reliable way to manage this is an **RStudio Project** (File > New Project): a folder with a `.Rproj` file in it. Opening the project sets the working directory to that folder automatically, so the same relative paths work every time -- on your computer and on anyone else's.
+### How it works
+
+- Your **working directory** is the folder R starts from when it looks for a file. `getwd()` ("get working directory") prints which folder that is.
+- A **relative path** starts from the working directory: name each folder you go into, with `/` between them, then the file name. It has no drive letter (like `C:/`) at the front.
+- So if the working directory is `C:/Users/sam/Documents`, then `"data/birds.csv"` means `C:/Users/sam/Documents/data/birds.csv`.
+- The easiest way to get this right every time is an **RStudio Project** (File > New Project): a folder with a `.Rproj` file in it. Opening the project makes that folder the working directory, so the same relative paths work on anyone's computer.
+
+`read.csv()` opens a data file; you'll use it in Module 3. Here's a folder on someone's computer, with its working directory marked:
+
+```text
+D:/fieldwork        <- the working directory
+├── notes.txt
+└── lakes           (a folder)
+    └── depths.csv
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** The working directory is `D:/fieldwork`. Which line reads `depths.csv`?
+
+1. **Start at the working directory,** `D:/fieldwork`. The path begins there, so you don't write that part.
+2. **Name each folder you go into:** `lakes/`
+3. **Add the file name:** `lakes/depths.csv`
+4. **Put it in quotes inside `read.csv()`:** `read.csv("lakes/depths.csv")`
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m1_wd_steps", M1_GUIDED_WD)
+```
+
+### Your turn: write the path
 
 ```{r, echo=FALSE}
 quiz_question_ui("wd_quiz", "getwd() prints \"C:/Users/sam/Documents\". Your file is at C:/Users/sam/Documents/project/data/birds.csv. Which line reads it?", c(
@@ -413,6 +542,18 @@ quiz_question_ui("wd_quiz", "getwd() prints \"C:/Users/sam/Documents\". Your fil
 ```
 
 ## Module 1: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can install R and RStudio, find my way around RStudio's panes, run a first line of code, and tell which folder R reads my files from.
+
+**Check yourself.** Can you:
+
+- install R and then RStudio, and check that they work together?
+- find RStudio's four panes and say what each one is for?
+- tell which folder R reads your files from, and write the path to a file from there?
+
+If any of these feels shaky, go back to that topic. One last check below makes sure everything is connected.
+:::
 
 ### Quick system check
 
@@ -497,6 +638,119 @@ evaluate_fix_the_bug_exercise <- function(user_code, result, stage) {
 
   list(passed = passed, message = feedback_message)
 }
+
+# "Try it together" steps for Module 2 (guided_steps_ui() in R/tutor_utils.R).
+# Each uses a different situation from its topic's worked example, quiz and
+# exercise.
+M2_GUIDED_PACKAGES <- list(
+  list(type = "choice", answer = "install",
+       choices = c("install.packages(\"vegan\")" = "install", "library(vegan)" = "library", "download(\"vegan\")" = "made_up"),
+       prompt = "Which line downloads the `vegan` package onto your computer?",
+       hint = "Downloading is the **install** step. Which line says install?",
+       success = "Right: `install.packages()` downloads it."),
+  list(type = "choice", answer = "once",
+       choices = c("Once" = "once", "Every time you open RStudio" = "every_session", "Before every line that uses it" = "every_line"),
+       prompt = "On one computer, how often do you need to run `install.packages(\"vegan\")`?",
+       hint = "Once it's downloaded, it stays on your computer.",
+       success = "Right: once per computer. It's `library()` you run each session."),
+  list(type = "choice", answer = "quotes",
+       choices = c("The package name needs quotes: install.packages(\"vegan\")" = "quotes",
+                   "There's no package called vegan" = "no_package",
+                   "You have to run library(vegan) first" = "library_first"),
+       prompt = "You run `install.packages(vegan)` and get `object 'vegan' not found`. What's wrong?",
+       hint = "Without quotes, R reads `vegan` as the name of something stored in R, and there's nothing by that name.",
+       success = "Right: `install.packages()` needs the name in quotes. (`library()` works either way.)")
+)
+
+M2_GUIDED_CONSOLE <- list(
+  list(type = "code", answer = ")",
+       template = "round(3.7___",
+       prompt = "You typed `round(3.7` and pressed Enter, and the Console shows `+`. Fill in what finishes the command.",
+       hint = "Every `(` needs a matching `)`.",
+       success = "Right: with the `)` in place, R runs it and rounds 3.7 to 4."),
+  list(type = "choice", answer = "esc",
+       choices = c("Press Esc" = "esc", "Press Enter again" = "enter", "Close RStudio" = "close"),
+       prompt = "The Console shows `+`, and you can't tell what's missing. What cancels the command so you can start over?",
+       hint = "Pressing Enter again just keeps R waiting. One key cancels.",
+       success = "Right: Esc cancels, and the `>` prompt comes back."),
+  list(type = "choice", answer = "no",
+       choices = c("No: code typed in the Console isn't saved" = "no", "Yes: the Console saves everything automatically" = "yes"),
+       prompt = "You close RStudio. Is the code you typed in the Console saved somewhere you can run it again?",
+       hint = "Where did Module 1 say to keep code you want to run again?",
+       success = "Right: keep anything you'll want again in a script, and save it.")
+)
+
+M2_GUIDED_COMMENTS <- list(
+  list(type = "choice", answer = "note",
+       choices = c("# change inches to cm" = "note", "change inches to cm" = "bare", "\"change inches to cm\"" = "text"),
+       prompt = "Which line is a note that R will skip?",
+       hint = "R skips everything after a `#`.",
+       success = "Right: it starts with `#`, so R ignores it. Without the `#`, R would try to run those words as code and give an error."),
+  list(type = "code", answer = "#",
+       template = "x <- 5\n___x <- x + 1\nx",
+       prompt = "This stores 5 as `x`, adds 1, then prints `x`. Switch off the middle line, so `x` stays 5.",
+       hint = "Put a `#` at the very start of the middle line.",
+       success = "Right: the middle line is switched off, so `x` stays 5."),
+  list(type = "number", answer = 6,
+       prompt = "If you take that `#` away again, what does the last line print?",
+       hint = "With the middle line back on, R adds 1 to 5.",
+       success = "Right: 6. Switching a line off and on is a quick way to see what it does.")
+)
+
+M2_GUIDED_RUNNING <- list(
+  list(type = "choice", answer = "source",
+       choices = c("The Source button (Ctrl+Shift+Enter)" = "source",
+                   "Ctrl+Enter on the first line, once" = "one_line",
+                   "Retype each line in the Console" = "retype"),
+       prompt = "You want to run a whole script, top to bottom, in one go. What do you use?",
+       hint = "Ctrl+Enter runs one line. Which one runs the whole file?",
+       success = "Right: Source runs every line, in order."),
+  list(type = "choice", answer = "error",
+       choices = c("An error: object 'b' not found" = "error", "It prints 20" = "twenty", "It prints 2" = "two"),
+       prompt = "A script has three lines: `a <- 2`, then `b <- a * 10`, then `b`. You run line 1, skip line 2, then run line 3. What happens?",
+       hint = "Line 2 is the one that makes `b`. Has R run it?",
+       success = "Right: R only knows what you've run, and you never ran the line that makes `b`."),
+  list(type = "number", answer = 20,
+       prompt = "Now you run all three lines, in order. What does line 3 print?",
+       hint = "Line 2 stores `a * 10`, and `a` is 2.",
+       success = "Right: 20.")
+)
+
+M2_GUIDED_ERRORS <- list(
+  list(type = "choice", answer = "extra",
+       choices = c("There's an extra )" = "extra", "sqrt is misspelled" = "spelling", "16 needs quotes" = "quotes"),
+       prompt = "You run `sqrt(16))` and get `Error: unexpected ')'`. What's wrong?",
+       hint = "Count the `(` and the `)`.",
+       success = "Right: one `(` but two `)`. \"Unexpected\" errors usually mean a typing slip like this."),
+  list(type = "code", answer = "sqrt",
+       template = "___(25)",
+       prompt = "`sqtr(25)` gives `could not find function \"sqtr\"`. Type the correct name of the square root function.",
+       hint = "Compare the letters in `sqtr` with the function name used in step 1.",
+       success = "Right: `sqrt(25)` is 5. \"Could not find function\" usually means a spelling slip."),
+  list(type = "code", answer = "\"oak\"",
+       template = "toupper(___)",
+       prompt = "`toupper()` turns text into capital letters. `toupper(oak)` gives `object 'oak' not found`. Fix the blank so it shows `\"OAK\"`.",
+       hint = function(ans, res) if (!grepl("[\"']", ans)) "Without quotes, R looks for something stored under the name `oak`. Text needs quotes." else "Check the spelling: the word is oak.",
+       success = "Right: in quotes, `oak` is text, not a name.")
+)
+
+M2_GUIDED_HELP <- list(
+  list(type = "choice", answer = "sep",
+       choices = c("sep" = "sep", "..." = "dots", "Neither: you have to give both" = "neither"),
+       prompt = "The help page for `paste()`, which joins pieces of text, shows the Usage line `paste(..., sep = \" \")`. Which argument has a default, so you can leave it out?",
+       hint = "An argument written as `name = value` has a default.",
+       success = "Right: `sep` has a default, a single space. (`...` means \"any number of things to join.\")"),
+  list(type = "choice", answer = "space",
+       choices = c("\"Lake Martin\"" = "space", "\"LakeMartin\"" = "none", "An error, because sep is missing" = "error"),
+       prompt = "What does `paste(\"Lake\", \"Martin\")` give, with `sep` left out?",
+       hint = "When you leave `sep` out, R uses its default. What is the default?",
+       success = "Right: the default `sep` is a space."),
+  list(type = "code", answer = "\"_\"",
+       template = "paste(\"Lake\", \"Martin\", sep = ___)",
+       prompt = "Now join them with an underscore instead: `\"Lake_Martin\"`.",
+       hint = function(ans, res) if (!grepl("[\"']", ans)) "`sep` is text, so it needs quotes." else "Put just the underscore inside the quotes.",
+       success = "Right: giving `sep` a value replaces the default.")
+)
 ```
 
 ```{r, context="server"}
@@ -562,29 +816,77 @@ exercise_server(
   starting_code = "pritn(Hello)",
   evaluate_fn = function(user_code, result, envir, stage) evaluate_fix_the_bug_exercise(user_code, result, stage)
 )
+
+guided_steps_server(input, output, session, "m2_packages_steps", M2_GUIDED_PACKAGES)
+guided_steps_server(input, output, session, "m2_console_steps", M2_GUIDED_CONSOLE)
+guided_steps_server(input, output, session, "m2_comments_steps", M2_GUIDED_COMMENTS)
+guided_steps_server(input, output, session, "m2_running_steps", M2_GUIDED_RUNNING)
+guided_steps_server(input, output, session, "m2_errors_steps", M2_GUIDED_ERRORS)
+guided_steps_server(input, output, session, "m2_help_steps", M2_GUIDED_HELP)
 ```
 
 ## Module 2: Welcome back
 
-This module is where you start touching code: packages, the Console, comments, running code someone else wrote, and -- probably most useful of all -- reading what R tells you when something goes wrong.
+::: {.lesson-goal}
+**By the end of this module:** I can run code someone hands me, load the packages it needs, switch lines on and off with comments, and use an error message or `help()` to figure out what went wrong.
+:::
 
-You are **not** expected to write much code from scratch in this course. You *are* expected to run code you're handed, notice when it's misbehaving, and fix it.
+::: {.lesson-recap}
+**Before you start.** You'll use these from Module 1:
 
-<details>
-<summary><strong>New to code?</strong> Two words you'll see constantly.</summary>
+- The **Console** runs code the moment you press Enter, and shows the answer right below. ([The RStudio panes](#module-1-the-rstudio-panes))
+- A **script** in the Source pane holds code you can save and run again. Ctrl+Enter (Cmd+Return on a Mac) runs the line your cursor is on. ([The RStudio panes](#module-1-the-rstudio-panes))
+- Text goes inside quotation marks, like `"your name"`. ([Quick system check](#module-1-wrapping-up))
+:::
 
-A **function** is a named command that does one job, written with parentheses after its name: `mean(x)`, `print("hi")`, `library(dplyr)`. What goes inside the parentheses are its **arguments** -- the inputs you hand it. Some arguments have names, like `digits` in `round(3.14159, digits = 2)`.
+This module is where you start working with code: packages, the Console, comments, running code someone else wrote, and reading what R tells you when something goes wrong.
 
-</details>
+You won't write much code from scratch in this course. You *will* run code you're handed, notice when it's misbehaving, and fix it.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). When you get stuck on an exercise, open **Ask the Tutor** under it.
+
+A few things you'll see in every bit of code from now on:
+
+- A **function** is a named command that does one job, with parentheses after its name: `mean(x)`, `print("hi")`, `library(dplyr)`.
+- What goes inside the parentheses are its **arguments**: the inputs you hand it. Some arguments have names, like `digits` in `round(3.14159, digits = 2)`.
+- `<-` stores a value under a name: `x <- 5` means "store 5 as `x`." Module 3 covers it properly.
 
 ## Module 2: Packages
 
-Most real work uses **packages**: bundles of extra functions other people wrote. Using one takes two steps:
+::: {.lesson-goal}
+**Goal:** I can install a package once, and load it each time I need it.
+:::
 
-1. **`install.packages("dplyr")`** downloads it onto your computer. Once per computer.
-2. **`library(dplyr)`** loads it into your current session. Every time you start R and want to use it.
+A **package** is a bundle of extra functions that someone else wrote. Most real work uses a few. Code you're handed, especially from an AI assistant, usually starts with `library()` lines and assumes the packages are already installed.
 
-Code you're handed -- especially from an AI -- usually starts with `library()` lines and assumes the packages are already installed.
+### How it works
+
+Using a package takes two steps. Think of a field guide: you buy it once, then take it off the shelf each time you go out.
+
+| Step | Code | How often | Like... |
+|---|---|---|---|
+| **Install** (download it) | `install.packages("dplyr")` | once per computer | buying the field guide |
+| **Load** (switch it on) | `library(dplyr)` | every time you start R | taking it off the shelf |
+
+`install.packages()` needs the name in quotes. `library()` works with or without them.
+
+### Watch it done
+
+::: {.worked-example}
+**Situation:** you're handed a script that starts with `library(tidyr)`, on a computer that has never used `tidyr`.
+
+1. **Install it, once:** run `install.packages("tidyr")` in the Console. R downloads it. You'll see a few lines of messages while it works.
+2. **Load it:** run `library(tidyr)`. Now the script's `tidyr` functions work.
+3. **Next time you open RStudio:** run only `library(tidyr)`. The package is still on your computer, so there's no need to install it again.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m2_packages_steps", M2_GUIDED_PACKAGES)
+```
+
+### Your turn: a missing package
 
 ```{r, echo=FALSE}
 quiz_question_ui("packages_quiz", "You run library(janitor) and get: Error in library(janitor) : there is no package called 'janitor'. What do you run?", c(
@@ -597,7 +899,38 @@ quiz_question_ui("packages_quiz", "You run library(janitor) and get: Error in li
 
 ## Module 2: The Console
 
-The **Console** runs code the moment you press Enter. A `>` prompt means R is ready for the next command. It's great for quick checks, but nothing typed there is saved -- real work goes in a **script** (a `.R` file) that you can save, edit, and re-run.
+::: {.lesson-goal}
+**Goal:** I can tell when the Console is ready, when it's waiting for more, and how to cancel a command.
+:::
+
+The Console is great for quick checks. Its prompt, the symbol at the start of the line, tells you what R is doing.
+
+### How it works
+
+| You see | It means |
+|---|---|
+| `>` | R is ready for your next command. |
+| `+` | R thinks your command isn't finished yet. Usually a `)` or `"` is missing. Type what's missing and press Enter, or press **Esc** to cancel. |
+
+Nothing typed in the Console is saved. Code you want to keep goes in a script.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** find the square root of 16 with `sqrt()`.
+
+1. **Type** `sqrt(16` and press Enter. Oops: the `)` is missing.
+2. **Read the prompt:** the Console shows `+` instead of `>`. R is waiting for the rest.
+3. **Finish it:** type `)` and press Enter. The Console shows `[1] 4`, then `>` again.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m2_console_steps", M2_GUIDED_CONSOLE)
+```
+
+### Your turn: read the prompt
 
 ```{r, echo=FALSE}
 quiz_question_ui("console_quiz", "You press Enter and the Console shows + instead of >. What does that mean?", c(
@@ -609,12 +942,48 @@ quiz_question_ui("console_quiz", "You press Enter and the Console shows + instea
 
 ## Module 2: Comments
 
-Anything after a `#` on a line is a **comment**, and R ignores it. Comments are for two things:
+::: {.lesson-goal}
+**Goal:** I can use `#` to add notes to code, and to switch a line off and on.
+:::
 
-- **Notes** explaining *why* code does something.
-- **Switching a line off** without deleting it -- extremely common when testing: comment a line out, see what changes, switch it back on later.
+R ignores anything after a `#` on a line. That makes `#` useful in two ways: leaving notes, and switching lines off while you test.
 
-### Practice: switch off a leftover line
+### How it works
+
+- **Notes:** a `#` and some words explain what a line does, or why. A note can sit on its own line or at the end of a line of code.
+- **Switching a line off:** put `#` at the very start of a line of code, and R skips it. This is called **commenting it out**. Take the `#` away to switch it back on.
+- Commenting out is better than deleting when you're testing: you can see what changes, and switch the line back on later.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** see what line 2 of this code does.
+
+```{r comments-worked-on, echo=TRUE}
+depth_ft <- 12          # a depth, in feet
+depth_ft <- depth_ft / 3   # change to yards
+depth_ft
+```
+
+1. **Read the notes:** line 1 stores a depth of 12 feet. Line 2 changes it to yards.
+2. **Switch line 2 off:** put `#` at the start of it, and run all three lines again.
+
+```{r comments-worked-off, echo=TRUE}
+depth_ft <- 12          # a depth, in feet
+# depth_ft <- depth_ft / 3   # change to yards
+depth_ft
+```
+
+3. **Compare:** with line 2 on, you get 4 (yards). With it off, you get 12 (feet). Now you know exactly what line 2 does.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m2_comments_steps", M2_GUIDED_COMMENTS)
+```
+
+### Your turn: switch off a leftover line
 
 This should report the average of the three temperatures (about 21.3), but someone left a test line in that changes them. Find it and comment it out -- don't delete it.
 
@@ -640,12 +1009,44 @@ accordion(
 
 ## Module 2: Running code someone gives you
 
-Much of the code you'll use comes from your instructor or an AI assistant -- running it is a normal, professional way to work. In RStudio:
+::: {.lesson-goal}
+**Goal:** I can run a script one line at a time or all at once, and keep the lines in the right order.
+:::
 
-- **Ctrl+Enter** (Cmd+Return on Mac) runs the line your cursor is on, then moves to the next line.
-- **Source** (Ctrl+Shift+Enter) runs the whole file, top to bottom.
+Much of the code you'll use comes from your instructor or an AI assistant. Running it is a normal way to work. The one thing to keep in mind: R only knows what you've actually **run**, not what's written in the file.
 
-R only knows about what you've actually *run* in this session -- not what's written in the file.
+### How it works
+
+| To run... | Press |
+|---|---|
+| the line your cursor is on (then move to the next line) | **Ctrl+Enter** (Cmd+Return on a Mac) |
+| the whole script, top to bottom | the **Source** button, or **Ctrl+Shift+Enter** |
+
+Lines often depend on earlier lines. If a line uses a name, the line that creates that name has to run first.
+
+### Watch it done
+
+::: {.worked-example}
+**Script:**
+
+```r
+depth_ft <- 10
+depth_m <- depth_ft * 0.3048
+depth_m
+```
+
+1. **Run line 3 first, by mistake:** you get `Error: object 'depth_m' not found`. Line 2 makes `depth_m`, and R hasn't run it yet.
+2. **Start from the top:** click on line 1 and press Ctrl+Enter three times. Each press runs a line and moves down.
+3. **Read the answer:** line 3 prints `[1] 3.048`. (Or press Source to run all three at once.)
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m2_running_steps", M2_GUIDED_RUNNING)
+```
+
+### Your turn: object not found
 
 ```{r, echo=FALSE}
 quiz_question_ui("running_quiz", "A script's line 1 is temps <- c(18, 21, 25) and line 2 is mean(temps). You open it fresh, click on line 2, press Ctrl+Enter, and get: object 'temps' not found. Why?", c(
@@ -658,18 +1059,60 @@ quiz_question_ui("running_quiz", "A script's line 1 is temps <- c(18, 21, 25) an
 
 ## Module 2: Errors and warnings
 
-Red text isn't a sign you've broken something. It's R telling you, often quite specifically, what it couldn't do:
+::: {.lesson-goal}
+**Goal:** I can read an error or warning and use it to find what went wrong.
+:::
 
-- **`object 'x' not found`** -- R has no object called `x`. Usually a typo, a line that hasn't been run, or text that's missing its quotation marks.
-- **`could not find function "f"`** -- a misspelled function name, or a package that hasn't been loaded with `library()`.
-- **`unexpected symbol` / `unexpected ')'`** -- a syntax slip: a missing comma, parenthesis, or quotation mark.
+Red text doesn't mean you've broken anything. It's R telling you, often quite exactly, what it couldn't do.
 
-Unquoted words are treated as *names*: `print(Hello)` looks for an object called `Hello`, while `print("Hello")` prints the text.
+### How it works
 
-A **warning** is different from an error: the code *ran* and gave you a result, but R is flagging something you should check. Warnings are easy to ignore, and they're often the only sign a result is quietly wrong.
+**Errors** stop the code. The most common ones:
+
+| Message | Usually means |
+|---|---|
+| `object 'x' not found` | R has nothing called `x`: a typo, a line that hasn't been run, or text missing its quotes |
+| `could not find function "f"` | the function's name is misspelled, or its package isn't loaded with `library()` |
+| `unexpected symbol` / `unexpected ')'` | a typing slip: a missing comma, or an extra or missing `)` or `"` |
+
+Words without quotes are read as **names**: `print(Hello)` looks for something stored as `Hello`, while `print("Hello")` prints the text.
+
+A **warning** is different: the code **ran** and gave you a result, but R is flagging something to check. Warnings are easy to skip, and they're often the only sign that a result is quietly wrong.
+
+When there are several errors, R reports one at a time. Fix it, run again, and read the next message.
+
+### Watch it done
+
+::: {.worked-example}
+**Code:**
+
+```{r errors-worked, echo=TRUE, error=TRUE}
+water_tmp <- 14.37
+round(water_temp, 1)
+```
+
+1. **Read the message:** R can't find anything called `water_temp`.
+2. **Compare names:** line 1 created `water_tmp`, with no "e". Line 2 asks for `water_temp`.
+3. **Fix the name and run again:**
+
+```{r errors-worked-fixed, echo=TRUE}
+water_tmp <- 14.37
+round(water_tmp, 1)
+```
+:::
+
+### Try it together
 
 ```{r, echo=FALSE}
-quiz_question_ui("warning_quiz", "You run as.numeric(c(\"12\", \"15\", \"n/a\")) and get [1] 12 15 NA, plus: Warning message: NAs introduced by coercion. What does the warning mean?", c(
+guided_steps_ui("m2_errors_steps", M2_GUIDED_ERRORS)
+```
+
+### Your turn: fix the errors
+
+First, a warning:
+
+```{r, echo=FALSE}
+quiz_question_ui("warning_quiz", "You run as.numeric(c(\"12\", \"15\", \"n/a\")) and get [1] 12 15 NA, plus: Warning message: NAs introduced by coercion. What does the warning mean? (NA is R's mark for a missing value: Not Available.)", c(
   "It ran, but \"n/a\" couldn't become a number, so it's now NA -- check before using the result" = "correct",
   "Nothing important -- warnings can be ignored" = "wrong_ignore",
   "The code failed and produced no result" = "wrong_failed",
@@ -677,9 +1120,7 @@ quiz_question_ui("warning_quiz", "You run as.numeric(c(\"12\", \"15\", \"n/a\"))
 ))
 ```
 
-### Practice: fix the errors
-
-This should print the word `Hello`. It has two problems, and R will only tell you about one at a time -- read each message, fix that, run it again.
+Now the exercise. This should print the word `Hello`. It has two problems, and R will only tell you about one at a time -- read each message, fix that, run it again.
 
 ```{r, echo=FALSE}
 exercise_ui("fix_the_bug_exercise", "pritn(Hello)")
@@ -703,16 +1144,51 @@ accordion(
 
 ## Module 2: Getting help
 
-Every function has a help page: run **`?round`** (or `help(round)`) and it opens in the Help pane. The most useful part is **Usage**, which shows the arguments and their defaults. An argument written as `name = value` has a default, so you can leave it out:
+::: {.lesson-goal}
+**Goal:** I can open a function's help page and read its Usage line to see what arguments it takes.
+:::
+
+Every function has a help page, written by the people who made it. It's always there, works offline, and is a good way to check what an AI assistant told you.
+
+### How it works
+
+- Run **`?round`** (or `help(round)`), and the page opens in the Help pane, bottom right.
+- The most useful part is **Usage**. It lists the function's arguments, in order.
+- An argument written as `name = value` has a **default**: if you leave it out, R uses that value.
+
+For example, `round()`'s Usage line is:
 
 ```
 round(x, digits = 0)
 ```
 
-An AI assistant can answer the same questions, but `?` is always available, works offline, and comes straight from the package's authors -- useful for checking what an AI told you.
+`x` has no default, so you have to give it. `digits` has a default of 0.
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** does `sort()` put numbers smallest first, or largest first? (`c()` bundles several values together; Module 3 covers it.)
+
+1. **Open the help page:** `?sort`
+2. **Find the Usage line:** `sort(x, decreasing = FALSE, ...)`
+3. **Read the default:** `decreasing = FALSE`, so unless you say otherwise, it does **not** sort largest first.
+
+```{r help-worked, echo=TRUE}
+sort(c(30, 10, 20))
+sort(c(30, 10, 20), decreasing = TRUE)
+```
+:::
+
+### Try it together
 
 ```{r, echo=FALSE}
-quiz_question_ui("help_quiz", "Based on that Usage line, what does round(2.567) return?", c(
+guided_steps_ui("m2_help_steps", M2_GUIDED_HELP)
+```
+
+### Your turn: read a Usage line
+
+```{r, echo=FALSE}
+quiz_question_ui("help_quiz", "Based on round()'s Usage line, round(x, digits = 0), what does round(2.567) return?", c(
   "3" = "correct",
   "2.57" = "wrong_257",
   "An error, because digits wasn't given" = "wrong_error",
@@ -721,6 +1197,21 @@ quiz_question_ui("help_quiz", "Based on that Usage line, what does round(2.567) 
 ```
 
 ## Module 2: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can run code someone hands me, load the packages it needs, switch lines on and off with comments, and use an error message or `help()` to figure out what went wrong.
+
+**Check yourself.** Can you:
+
+- install a package once, and load it each time you need it?
+- tell when the Console is ready, when it's waiting for more, and how to cancel a command?
+- use `#` to add notes to code, and to switch a line off and on?
+- run a script one line at a time or all at once, and keep the lines in the right order?
+- read an error or warning and use it to find what went wrong?
+- open a function's help page and read its Usage line?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps.
+:::
 
 **If you remember only a few things from this module:**
 
@@ -744,6 +1235,159 @@ Module 3 gets into actual data: data types, vectors, comparisons, and turning a 
 # chunk's own local environment.
 temps_f <- c(32, 212, 98.6)
 assign("temps_f", temps_f, envir = globalenv())
+
+# Small tables for the "Data structures" worked example and guided steps.
+creeks <- data.frame(site = c("upper", "middle", "lower"), temp_c = c(16.2, 18.5, 17.1))
+lakes <- data.frame(lake = c("North", "East", "South"), depth_m = c(47, 30, 12), has_bass = c(TRUE, TRUE, FALSE))
+assign("creeks", creeks, envir = globalenv())
+assign("lakes", lakes, envir = globalenv())
+
+# "Try it together" steps for Module 3 (guided_steps_ui() in R/tutor_utils.R).
+# Each uses different values from its topic's worked example, quizzes and
+# exercise.
+M3_QUOTES_HINT <- "Text needs quotes around it; names don't."
+
+M3_GUIDED_TYPES <- list(
+  list(type = "choice", answer = "character",
+       choices = c("\"character\"" = "character", "\"logical\"" = "logical", "An error" = "error"),
+       prompt = "What does `class(\"TRUE\")` return?",
+       hint = "Look at the quotes. Anything in quotes is text.",
+       success = "Right: in quotes, `\"TRUE\"` is text, not the logical value `TRUE`."),
+  list(type = "code", answer = "FALSE",
+       template = "class(___)",
+       prompt = "Fill in any value whose type is **logical**.",
+       hint = "Logical values are `TRUE` and `FALSE`, written without quotes.",
+       success = "Right: `TRUE` and `FALSE`, without quotes, are logical."),
+  list(type = "number", answer = 14,
+       prompt = "`as.numeric()` turns text that looks like a number into a real number. What does `as.numeric(\"7\") * 2` give?",
+       hint = "After `as.numeric()`, it's the number 7. What's 7 times 2?",
+       success = "Right: 14. Once it's a number, math works.")
+)
+
+M3_GUIDED_VARIABLES <- list(
+  list(type = "choice", answer = "ok",
+       choices = c("2nd_site" = "number_first", "site 2" = "space", "site_2" = "ok"),
+       prompt = "Which of these is a name R will accept?",
+       hint = "Names can't start with a number or contain spaces.",
+       success = "Right: letters, numbers and `_`, starting with a letter."),
+  list(type = "code", answer = "Depth",
+       template = "Depth <- 3\n___ * 2",
+       prompt = "A depth was stored as `Depth`, with a capital D. Fill in the name to double it.",
+       hint = "Names are case-sensitive: type it exactly as it was created, capital D included.",
+       success = "Right: 6. `depth` with a small d would be a different name, and R wouldn't find it."),
+  list(type = "code", answer = "a + 1",
+       template = "a <- 10\nb <- a + 1\na <- 50\nb <- ___\nb",
+       prompt = "`b` was worked out when `a` was 10. Then `a` changed to 50. Fill in the line that works `b` out again from the new `a`, without typing the answer yourself.",
+       hint = "Use the same calculation as line 2.",
+       success = "Right: 51. `b` only changes when you run the calculation again.")
+)
+
+M3_GUIDED_VECTORS <- list(
+  list(type = "code", answer = "3",
+       template = "depths <- c(2.1, 3.4, 1.8, 4.0)\ndepths[___]",
+       prompt = "Pull out the **third** depth.",
+       hint = "Put its position inside the square brackets. Positions start at 1.",
+       success = "Right: 1.8 is in position 3."),
+  list(type = "code", answer = "1, 2",
+       template = "depths <- c(2.1, 3.4, 1.8, 4.0)\ndepths[c(___)]",
+       prompt = "Pull out the **first two** depths at once.",
+       hint = "List both positions inside `c()`, with a comma between them.",
+       success = "Right: several positions at once, using `c()` inside the brackets."),
+  list(type = "code", answer = "*",
+       template = "depths <- c(2.1, 3.4, 1.8, 4.0)\ndepths ___ 100",
+       prompt = "Change every depth from meters to centimeters: multiply by 100.",
+       hint = "The symbol for \"times\" in R is `*`.",
+       success = "Right: one line changed all four, because math on a vector applies to every value.")
+)
+
+M3_GUIDED_STRUCTURES <- list(
+  list(type = "choice", answer = "df",
+       choices = c("A data frame" = "df", "A vector" = "vector", "Three separate numbers" = "numbers"),
+       prompt = "You have one row per lake, with its name (text), depth (a number), and whether it has bass (`TRUE`/`FALSE`). Which structure fits?",
+       hint = "A vector holds one type only. Which structure is a table, with different types in different columns?",
+       success = "Right: a table with one row per lake is a data frame. That's `lakes`, below."),
+  list(type = "code", answer = "depth_m",
+       template = "lakes$___",
+       prompt = "Pull the depth column out of `lakes`.",
+       hint = "Type the column name exactly as it appears in the table: `depth_m`.",
+       success = "Right: one column, as a vector of numbers."),
+  list(type = "code", answer = "mean",
+       template = "___(lakes$depth_m)",
+       prompt = "Find the average depth. Which function gives an average?",
+       hint = "The function for an average is `mean`.",
+       success = "Right: about 29.7 m. A column is a vector, so vector functions work on it.")
+)
+
+M3_GUIDED_COMPARISONS <- list(
+  list(type = "code", answer = ">",
+       template = "temps <- c(28, 31, 35, 29, 33)\ntemps ___ 30",
+       prompt = "Here are five days of temperatures, in °C. Which days were **hotter than** 30?",
+       hint = "\"Greater than\" is `>`.",
+       success = "Right: one `TRUE` or `FALSE` per day."),
+  list(type = "code", answer = "sum",
+       template = "temps <- c(28, 31, 35, 29, 33)\n___(temps > 30)",
+       prompt = "Now count them. Which function adds up the `TRUE`s?",
+       hint = "R counts each `TRUE` as 1. Which function adds numbers up?",
+       success = "Right: 3 days were hotter than 30 °C."),
+  list(type = "code", answer = "==",
+       template = "temps <- c(28, 31, 35, 29, 33)\ntemps ___ 29",
+       prompt = "Which day was **exactly** 29 °C?",
+       hint = function(ans, res) if (identical(ans, "=")) "A single `=` stores a value, like `<-`. To compare, use two: `==`." else "\"Is equal to\" is two equals signs.",
+       success = "Right: `==` compares. Only the fourth day was exactly 29.")
+)
+
+M3_GUIDED_FORMULA <- list(
+  list(type = "choice", answer = "right",
+       choices = c("(end - start) / hours" = "right", "end - start / hours" = "no_parens", "end - (start / hours)" = "wrong_parens"),
+       prompt = "A water temperature rose from `start` to `end` over some `hours`. The change per hour is **end minus start, all divided by hours**. Which line computes it?",
+       hint = "The whole top of the fraction is divided by `hours`, so it needs parentheses.",
+       success = "Right: the parentheses make R subtract first."),
+  list(type = "number", answer = 14,
+       prompt = "With `start` = 12, `end` = 18 and `hours` = 3, what does the **wrong** line `end - start / hours` give? (R divides before it subtracts.)",
+       hint = "First 12 / 3, then subtract that from 18.",
+       success = "Right: 14, but the real change is (18 - 12) / 3 = 2 degrees per hour. It ran without an error and still gave the wrong answer."),
+  list(type = "number", answer = 0,
+       prompt = "Check the right line with a value you already know: if `end` were the same as `start`, what should the change per hour be?",
+       hint = "If the temperature didn't change, how much did it change per hour?",
+       success = "Right: 0. Trying a case where you know the answer is the quickest way to check formula code.")
+)
+
+M3_GUIDED_IMPORT <- list(
+  list(type = "choice", answer = "right",
+       choices = c("read.csv(\"data/sites.csv\")" = "right", "read.csv(\"sites.csv\")" = "no_folder", "read.csv(\"data\")" = "folder"),
+       prompt = "Your working directory is your project folder, and `sites.csv` is in the project's `data` folder. Which line imports it?",
+       hint = "From the working directory, go into `data`, then the file name.",
+       success = "Right: a relative path, from the working directory to the file."),
+  list(type = "choice", answer = "str",
+       choices = c("str()" = "str", "nrow()" = "nrow", "sum()" = "sum"),
+       prompt = "Which function shows each column's type, right after you import?",
+       hint = "It's the one that shows the **str**ucture.",
+       success = "Right: `str()` lists every column with its type."),
+  list(type = "choice", answer = "yes",
+       choices = c("Yes: int means whole numbers" = "yes", "No: it's text" = "no"),
+       prompt = "`str()` shows `$ count: int 4 7 2`. Is `count` ready for math?",
+       hint = "`int` and `num` are numbers; `chr` is text.",
+       success = "Right: `int` is whole numbers, so math works.")
+)
+
+M3_GUIDED_DEBUG <- list(
+  list(type = "choice", answer = "name",
+       choices = c("The last line asks for depth_m, but the name made was depths_m" = "name",
+                   "mean() needs a package loaded" = "package",
+                   "0.3048 is the wrong number" = "number"),
+       prompt = "This code turns three depths from feet into meters, then averages them: `depths_ft <- c(3, 6, 9)`, then `depths_m <- depths_ft * 0.3048`, then `mean(depth_m)`. It gives `object 'depth_m' not found`. What's wrong?",
+       hint = "Compare the name on the last line, letter by letter, with the name created on line 2.",
+       success = "Right: an `s` is missing."),
+  list(type = "code", answer = "depths_m",
+       template = "depths_ft <- c(3, 6, 9)\ndepths_m <- depths_ft * 0.3048\nmean(___)",
+       prompt = "Fix the last line.",
+       hint = "Use the exact name from line 2.",
+       success = "Right: it runs now, and gives about 1.83."),
+  list(type = "number", answer = 1.8, tol = 0.1,
+       prompt = "It runs, but is the answer believable? The average depth is 6 feet, and 1 foot is about 0.3 m. Roughly how many meters should the answer be?",
+       hint = "6 × 0.3.",
+       success = "Right: about 1.8, and the code gave 1.83. Running isn't proof; checking against a rough answer is.")
+)
 
 evaluate_assignment_exercise <- function(user_code, result, envir, stage) {
   price_ok <- !is.null(envir) && exists("price", envir = envir, inherits = FALSE) && isTRUE(get("price", envir = envir) == 5)
@@ -972,21 +1616,57 @@ exercise_server(
   starting_code = "prices <- c(2.50, 3.75, 1.25 4.00)\ntax_rate <- 0.08\ntotal <- sum(prices)\nfinal_total <- total + Tax_rate\nround(final_total, 2)",
   evaluate_fn = function(user_code, result, envir, stage) evaluate_module3_cumulative_exercise(user_code, result, envir, stage)
 )
+
+guided_steps_server(input, output, session, "m3_types_steps", M3_GUIDED_TYPES)
+guided_steps_server(input, output, session, "m3_variables_steps", M3_GUIDED_VARIABLES)
+guided_steps_server(input, output, session, "m3_vectors_steps", M3_GUIDED_VECTORS)
+guided_steps_server(input, output, session, "m3_structures_steps", M3_GUIDED_STRUCTURES)
+guided_steps_server(input, output, session, "m3_comparisons_steps", M3_GUIDED_COMPARISONS)
+guided_steps_server(input, output, session, "m3_formula_steps", M3_GUIDED_FORMULA)
+guided_steps_server(input, output, session, "m3_import_steps", M3_GUIDED_IMPORT)
+guided_steps_server(input, output, session, "m3_debug_steps", M3_GUIDED_DEBUG)
 ```
 
 ## Module 3: Welcome back
 
-This module covers the building blocks everything else sits on: types of values, variables, vectors, and comparisons. Several exercises here hand you code that **runs without an error but gives the wrong answer** -- the hardest kind of bug to notice. The habit to build: check results against something you already know.
+::: {.lesson-goal}
+**By the end of this module:** I can store measurements in variables and vectors, use functions and comparisons on them (like counting the hot days in a week of temperatures), turn a formula into R code, and check that my answer is right, not just that it ran.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from Modules 1 and 2:
+
+- A **function** does one job, and its **arguments** go inside the parentheses: `round(3.14159, digits = 2)`. ([Module 2: Welcome back](#module-2-welcome-back))
+- Text needs quotation marks. Words without quotes are read as names. ([Errors and warnings](#module-2-errors-and-warnings))
+- R only knows what you've run, in the order you ran it. ([Running code someone gives you](#module-2-running-code-someone-gives-you))
+- An error like `object 'x' not found` tells you what R couldn't find. ([Errors and warnings](#module-2-errors-and-warnings))
+- A relative path, like `"data/birds.csv"`, starts from the working directory. You'll need it to import data. ([Working directory](#module-1-working-directory))
+:::
+
+This module covers the building blocks everything else sits on: types of values, variables, vectors, and comparisons.
+
+Several exercises hand you code that **runs without an error but gives the wrong answer**. That's the hardest kind of mistake to notice. The habit to build: check results against something you already know.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). When you get stuck on an exercise, open **Ask the Tutor** under it.
 
 ## Module 3: Data types
 
-Every value in R has a **type**. The three you'll meet constantly:
+::: {.lesson-goal}
+**Goal:** I can tell numbers, text and `TRUE`/`FALSE` apart, and explain why `5` and `"5"` behave differently.
+:::
 
-- **numeric** -- numbers, like `5` or `3.14`
-- **character** -- text, always in quotes, like `"hello"` or `"5"`
-- **logical** -- `TRUE` or `FALSE`
+Every value in R has a **type**, and the type decides what you can do with it. A number that arrives as text, which happens a lot with imported data, won't do math.
 
-`class()` tells you a value's type:
+### How it works
+
+| Type | Looks like | You can... |
+|---|---|---|
+| **numeric** | `5`, `3.14` | do math |
+| **character** (text) | `"hello"`, `"5"`: always in quotes | compare or print it, but not do math |
+| **logical** | `TRUE`, `FALSE`: no quotes | answer yes/no questions |
+
+- `class(x)` tells you a value's type.
+- `as.numeric(x)` turns text that looks like a number into a real number.
 
 ```{r class-demo, echo=TRUE}
 class(5)
@@ -994,7 +1674,27 @@ class("5")
 class(TRUE)
 ```
 
-`5` and `"5"` look alike but behave differently: you can do math with the first, not the second.
+### Watch it done
+
+::: {.worked-example}
+**Situation:** a reading came in as `"12.5"`, in quotes. Can you add 1 to it?
+
+1. **Check the type:** `class("12.5")` is `"character"`. It's text, even though it looks like a number.
+2. **Turn it into a number:** `as.numeric("12.5")`
+3. **Now do the math:**
+
+```{r types-worked, echo=TRUE}
+as.numeric("12.5") + 1
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_types_steps", M3_GUIDED_TYPES)
+```
+
+### Your turn: text plus a number
 
 ```{r, echo=FALSE}
 quiz_question_ui("types_quiz", "What happens when you run \"5\" + 3?", c(
@@ -1007,21 +1707,53 @@ quiz_question_ui("types_quiz", "What happens when you run \"5\" + 3?", c(
 
 ## Module 3: Variables and names
 
-**Assignment** stores a value under a name with `<-` (read it as "gets"):
+::: {.lesson-goal}
+**Goal:** I can store a value under a name, use it later, and remember that it won't update itself.
+:::
+
+A **variable** is a value stored under a name, so you can use it again. Almost every line of real code creates or uses one.
+
+### How it works
+
+- **Assignment** stores a value under a name, with `<-` (read it as "gets"): `student_score <- 92`.
+- Names can use letters, numbers, `.` and `_`. They can't start with a number or contain spaces. This course uses `snake_case`: lowercase, with `_` between words.
+- Names are **case-sensitive**: `Score` and `score` are two different names.
+- Think of `<-` as writing a value on a sticky note and labeling it. The note holds a **value**, not a recipe. If you change something it was calculated from, the note doesn't change until you run the calculation again.
 
 ```{r assignment-demo, echo=TRUE}
 student_score <- 92
 student_score + 3
 ```
 
-Names can contain letters, numbers, `.` and `_`, but can't start with a number or contain spaces. This course uses `snake_case` (`student_score`). And names are **case-sensitive**.
+### Watch it done
 
-<details>
-<summary><strong>New to this?</strong> What a variable actually holds.</summary>
+::: {.worked-example}
+**Situation:** you convert 12 mm of rain to inches, then find out the real total was 30 mm.
 
-Think of `<-` as writing a value on a sticky note and labeling it. `student_score <- 92` puts 92 on a note labeled `student_score`. Later, `student_score + 3` reads the note. The note holds a *value*, not a recipe -- that turns out to matter, as the next question shows.
+```{r variables-worked, echo=TRUE}
+rain_mm <- 12
+rain_in <- rain_mm / 25.4
+rain_mm <- 30
+rain_in
+```
 
-</details>
+1. **Read the result:** `rain_in` is still 0.47, the answer for 12 mm.
+2. **Why:** `rain_in` was calculated when `rain_mm` was 12, and it stored that number. Changing `rain_mm` later doesn't change it.
+3. **Fix it:** run the calculation again, after the change.
+
+```{r variables-worked-fixed, echo=TRUE}
+rain_in <- rain_mm / 25.4
+rain_in
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_variables_steps", M3_GUIDED_VARIABLES)
+```
+
+### Your turn: update the total
 
 ```{r, echo=FALSE}
 quiz_question_ui("naming_quiz", "You run Score <- 90, then score + 5. What happens?", c(
@@ -1041,9 +1773,7 @@ quiz_question_ui("assign_snapshot_quiz", "What does the last line print?  price 
 ))
 ```
 
-### Practice: update the total
-
-The price went up to 5, but `total` still says 12. Fix the code so the last line prints the total at the new price -- without typing `15` anywhere.
+Now the exercise. The price went up to 5, but `total` still says 12. Fix the code so the last line prints the total at the new price -- without typing `15` anywhere.
 
 ```{r, echo=FALSE}
 exercise_ui("assignment_exercise", "price <- 4\nqty <- 3\ntotal <- price * qty\nprice <- 5\ntotal")
@@ -1067,7 +1797,23 @@ accordion(
 
 ## Module 3: Vectors
 
-A **vector** is a sequence of values of the same type, built with `c()` ("combine"). Square brackets pull out elements by position -- counting from **1** -- and you can ask for several positions at once:
+::: {.lesson-goal}
+**Goal:** I can store several values in a vector and pull out the ones I want by their position.
+:::
+
+Field data usually comes as many values, not one: a week of temperatures, a set of depths. A **vector** keeps them together under one name.
+
+### How it works
+
+- `c()` ("combine") builds a vector: `heights <- c(64, 68, 71, 66)`. Every value in a vector has the same type.
+- Each value has a **position**, counting from **1**:
+
+| position | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| `heights` | 64 | 68 | 71 | 66 |
+
+- Square brackets pull values out by position: `heights[1]` is 64. For several at once, put the positions in `c()`: `heights[c(1, 3)]`.
+- Math on a vector applies to **every value** at once.
 
 ```{r vector-demo, echo=TRUE}
 heights <- c(64, 68, 71, 66)
@@ -1076,7 +1822,28 @@ heights[c(1, 3)]
 heights * 2
 ```
 
-That last line shows something R does everywhere: an operation on a vector applies to **every element** at once.
+### Watch it done
+
+::: {.worked-example}
+**Question:** a stream's flow was measured Monday to Friday. What was it on the first and last days?
+
+1. **Store the flows:** `flow <- c(12, 8, 30, 15, 9)`
+2. **Find the positions:** Monday is position 1, Friday is position 5.
+3. **Pull both out at once:** `flow[c(1, 5)]`
+
+```{r vectors-worked, echo=TRUE}
+flow <- c(12, 8, 30, 15, 9)
+flow[c(1, 5)]
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_vectors_steps", M3_GUIDED_VECTORS)
+```
+
+### Your turn: pull out two elements
 
 ```{r, echo=FALSE}
 quiz_question_ui("vector_na_quiz", "heights has 4 values. What does heights[5] return?", c(
@@ -1087,9 +1854,7 @@ quiz_question_ui("vector_na_quiz", "heights has 4 values. What does heights[5] r
 ))
 ```
 
-### Practice: pull out two elements
-
-Return only the **2nd and 4th** elements of `scores`, using square brackets.
+Now the exercise. Return only the **2nd and 4th** elements of `scores`, using square brackets.
 
 ```{r, echo=FALSE}
 exercise_ui("vectors_exercise", "scores <- c(10, 20, 30, 40)\nscores[]")
@@ -1113,11 +1878,53 @@ accordion(
 
 ## Module 3: Data structures
 
-- **vector** -- one sequence of values, all the same type
-- **list** -- a sequence that *can* mix types
-- **data frame** -- a table: rows are observations, columns are variables, and **each column is a vector**. `df$column_name` pulls one column out.
+::: {.lesson-goal}
+**Goal:** I can tell a vector, a list and a data frame apart, and pull one column out of a data frame with `$`.
+:::
 
-You'll work with data frames hands-on in Module 4.
+Most data you'll work with is a table. In R, a table is a **data frame**, and it's built out of vectors.
+
+### How it works
+
+| Structure | What it is |
+|---|---|
+| **vector** | one sequence of values, all the same type |
+| **list** | a sequence that *can* mix types |
+| **data frame** | a table: each row is one observation, each column is one variable. **Each column is a vector.** |
+
+`df$column_name` pulls one column out of a data frame, as a vector. Here's `creeks$temp_c`, highlighted:
+
+```{r structures-picture, echo=FALSE}
+highlight_table_ui(creeks, keep_cols = "temp_c", caption = "creeks$temp_c pulls out the highlighted column.")
+```
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** what's the warmest temperature in `creeks`?
+
+1. **Pull out the column:** `creeks$temp_c` gives the three temperatures as a vector.
+2. **Use a vector function on it:** `max()` gives the largest value.
+
+```{r structures-worked, echo=TRUE}
+creeks$temp_c
+max(creeks$temp_c)
+```
+:::
+
+### Try it together
+
+Here's `lakes`:
+
+```{r structures-lakes, echo=TRUE}
+lakes
+```
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_structures_steps", M3_GUIDED_STRUCTURES)
+```
+
+### Your turn: one column
 
 ```{r, echo=FALSE}
 quiz_question_ui("structures_quiz", "A data frame called sites has columns name and temp. What is sites$temp?", c(
@@ -1130,16 +1937,52 @@ quiz_question_ui("structures_quiz", "A data frame called sites has columns name 
 
 ## Module 3: Functions and comparisons
 
-A few functions you'll see constantly: `sum(x)`, `mean(x)`, `round(x, digits)`.
+::: {.lesson-goal}
+**Goal:** I can use functions like `sum()` and `mean()`, and ask yes/no questions with comparisons to count things.
+:::
 
-**Comparisons** ask a yes/no question and give `TRUE` or `FALSE`: `==` (equal to), `!=` (not equal), `<`, `>`, `<=`, `>=`. On a vector, you get one answer per element -- and because R counts `TRUE` as 1, `sum()` of a comparison **counts** how many are true:
+A lot of questions about data are counting questions: how many days were hot, how many sites had fish. Comparisons plus `sum()` answer them.
 
-```{r comparison-demo, echo=TRUE}
-c(5, 9, 2) > 4
-sum(c(5, 9, 2) > 4)
+### How it works
+
+- A few functions you'll see constantly: `sum(x)` adds up, `mean(x)` averages, `round(x, digits)` rounds.
+- A **comparison** asks a yes/no question and gives `TRUE` or `FALSE`:
+
+| Symbol | Means |
+|---|---|
+| `==` | equal to (two equals signs) |
+| `!=` | not equal to |
+| `<` / `>` | less than / greater than |
+| `<=` / `>=` | less than or equal to / greater than or equal to |
+
+- On a vector, you get one answer per value. R counts `TRUE` as 1 and `FALSE` as 0, so `sum()` of a comparison **counts** how many are true.
+- The classic mistake: a single `=` **stores** a value (like `<-`). Only `==` compares.
+
+### Watch it done
+
+::: {.worked-example}
+**Question:** in five days of rain, how many days did it rain at all?
+
+1. **Store the rain, in mm:** `rain <- c(0, 4, 0, 12, 3)`
+2. **Ask the yes/no question for each day:** `rain > 0`
+3. **Count the `TRUE`s:** `sum(rain > 0)`
+
+```{r comparisons-worked, echo=TRUE}
+rain <- c(0, 4, 0, 12, 3)
+rain > 0
+sum(rain > 0)
 ```
 
-The classic mistake: a single `=` *assigns* (like `<-`); only `==` *compares*.
+It rained on 3 days.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_comparisons_steps", M3_GUIDED_COMPARISONS)
+```
+
+### Your turn: count the hot days
 
 ```{r, echo=FALSE}
 quiz_question_ui("comparison_quiz", "You want to check whether score is equal to 100, without changing its value. Which line does that?", c(
@@ -1149,9 +1992,7 @@ quiz_question_ui("comparison_quiz", "You want to check whether score is equal to
 ))
 ```
 
-### Practice: count the hot days
-
-This should count how many days were exactly 80 degrees (it should be 2). It runs without an error -- but prints 80. Fix it.
+Now the exercise. This should count how many days were exactly 80 degrees (it should be 2). It runs without an error -- but prints 80. Fix it.
 
 ```{r, echo=FALSE}
 exercise_ui("fix_comparison_exercise", "temps <- c(72, 80, 85, 80, 79)\ntemps = 80\nsum(temps)")
@@ -1175,7 +2016,25 @@ accordion(
 
 ## Module 3: Turning a formula into code
 
-Work you're handed later often comes as a **formula**, not code. R's symbols match math closely: `+ - * /`, `^` for powers, `sqrt()` for square roots. The catch is **order of operations**: R does `^` first, then `*` and `/`, then `+` and `-` -- exactly like math class -- so parentheses matter. For example, Celsius to Fahrenheit:
+::: {.lesson-goal}
+**Goal:** I can turn a formula into R code, and check it with a value I already know.
+:::
+
+Work you're handed later often comes as a **formula**, not code. Turning it into R is mostly direct, with one catch: the order R does things in.
+
+### How it works
+
+| Math | R |
+|---|---|
+| plus, minus | `+`, `-` |
+| times | `*` |
+| divided by (or a fraction bar) | `/` |
+| to the power of | `^` |
+| square root | `sqrt()` |
+
+R works in the same order as math class: first anything in parentheses, then `^`, then `*` and `/`, then `+` and `-`. So when a whole sum or difference is divided (the top of a fraction), it needs parentheses.
+
+For example, Celsius to Fahrenheit:
 
 $$
 F = C \times \frac{9}{5} + 32
@@ -1188,6 +2047,34 @@ celsius * 9 / 5 + 32
 
 The fastest way to check formula code: **try it on a value you already know.** 0 °C should be 32 °F, and it is.
 
+### Watch it done
+
+::: {.worked-example}
+**Formula:** percent change from an old count to a new one.
+
+$$
+\text{percent change} = \frac{new - old}{old} \times 100
+$$
+
+1. **Match the symbols:** the fraction bar is `/`, and × is `*`.
+2. **Add parentheses where the formula groups things:** the whole top, `new - old`, is divided by `old`. So: `(new - old) / old * 100`
+3. **Check it with a case you know:** a count that goes from 40 to 50 rose by 10, which is a quarter of 40: 25%.
+
+```{r formula-worked, echo=TRUE}
+old <- 40
+new <- 50
+(new - old) / old * 100
+```
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_formula_steps", M3_GUIDED_FORMULA)
+```
+
+### Your turn: check the AI's conversion
+
 ```{r, echo=FALSE}
 quiz_question_ui("formula_quiz", "Which line computes the average of a and b?", c(
   "(a + b) / 2" = "correct",
@@ -1196,9 +2083,7 @@ quiz_question_ui("formula_quiz", "Which line computes the average of a and b?", 
 ))
 ```
 
-### Practice: check the AI's conversion
-
-An AI assistant wrote this to convert `temps_f` (Fahrenheit) to Celsius, using
+Now the exercise. An AI assistant wrote this to convert `temps_f` (Fahrenheit) to Celsius, using
 
 $$
 C = (F - 32) \times \frac{5}{9}
@@ -1228,9 +2113,52 @@ accordion(
 
 ## Module 3: Importing data
 
-Real data lives in files, most often `.csv`, and you **import** it rather than typing it: `read.csv("file.csv")` reads one into a data frame (the tidyverse's `readr::read_csv()` does the same). The path is relative to your working directory (Module 1).
+::: {.lesson-goal}
+**Goal:** I can import a data file, and check that each column came in as the right type.
+:::
 
-The first thing to do after importing is `str()`, to check that each column came in as the type you expect. A column of numbers with even **one** non-number in it -- `"n/a"`, `"-"`, `"<0.5"` -- arrives as text:
+Real data lives in files, and you **import** it rather than typing it in. The most common kind is a **CSV** (comma-separated values) file: a plain-text table, with commas between the columns.
+
+### How it works
+
+- `read.csv("path/to/file.csv")` reads a CSV file into a data frame. The path starts from your working directory. (The tidyverse's `readr::read_csv()` does the same job.)
+- Right after importing, run `str()` to check each column's type:
+
+| `str()` shows | Means |
+|---|---|
+| `num` or `int` | numbers (`int` is whole numbers) |
+| `chr` | text |
+| `logi` | `TRUE`/`FALSE` |
+
+- A column of numbers with even **one** value that isn't a number in it, like `"n/a"`, `"-"` or `"<0.5"`, comes in as text.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** import water samples from `data/samples.csv`, and check them before using them.
+
+1. **Import:** `samples <- read.csv("data/samples.csv")`
+2. **Check the types:** `str(samples)` shows:
+
+```
+'data.frame':	3 obs. of  2 variables:
+ $ sample : chr  "S1" "S2" "S3"
+ $ nitrate: chr  "0.4" "<0.1" "1.2"
+```
+
+3. **Read it:** `sample` is text, which makes sense. But `nitrate` should be numbers, and it's `chr`.
+4. **Find why:** one value is `"<0.1"`, which means "below what the test can measure." It isn't a number, so R read the whole column as text. You'd need to decide what to do with that value before doing any math.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_import_steps", M3_GUIDED_IMPORT)
+```
+
+### Your turn: read the types
+
+Someone imports a file and runs `str()`:
 
 ```
 'data.frame':	4 obs. of  2 variables:
@@ -1249,7 +2177,50 @@ quiz_question_ui("import_quiz", "In that str() output, why is depth chr (text) i
 
 ## Module 3: Putting it together
 
-### Practice: fix the receipt
+::: {.lesson-goal}
+**Goal:** I can find and fix several mistakes in one piece of code, including one that runs but gives the wrong answer.
+:::
+
+Real code often has more than one problem. The ones that stop the code are easy to find, because R tells you. The one that lets it run with a wrong answer is only caught by checking.
+
+### How it works
+
+1. **Run it and read the error.** Fix that one thing, then run it again.
+2. **Repeat** until it runs.
+3. **Check the answer** against a rough answer you can work out yourself. If they don't match, read each line and ask what it really does.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** this should give each species' share of the fish counted, as percentages.
+
+```r
+counts <- c(4, 7, 9)
+share <- counts / Sum(counts)
+round(share * 10, 1)
+```
+
+1. **Run it:** `could not find function "Sum"`. R is case-sensitive, and the function is `sum`. Fix it and run again.
+2. **It runs:** `2.0 3.5 4.5`.
+3. **Check it:** percentages of a whole should add up to 100. These add up to 10.
+4. **Find the line:** the last line multiplies by 10, but percent means times **100**. Fix it:
+
+```{r together-worked, echo=TRUE}
+counts <- c(4, 7, 9)
+share <- counts / sum(counts)
+round(share * 100, 1)
+```
+
+20 + 35 + 45 = 100. Now it's right.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m3_debug_steps", M3_GUIDED_DEBUG)
+```
+
+### Your turn: fix the receipt
 
 This should print a receipt total including **8% sales tax**, rounded to cents. It has three bugs: two stop it from running, and one lets it run but gives the wrong total. The four prices add up to $11.50 -- use that to check your answer makes sense.
 
@@ -1274,6 +2245,23 @@ accordion(
 ```
 
 ## Module 3: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can store measurements in variables and vectors, use functions and comparisons on them (like counting the hot days in a week of temperatures), turn a formula into R code, and check that my answer is right, not just that it ran.
+
+**Check yourself.** Can you:
+
+- tell numbers, text and `TRUE`/`FALSE` apart, and explain why `5` and `"5"` behave differently?
+- store a value under a name, use it later, and remember that it won't update itself?
+- store several values in a vector and pull out the ones you want by position?
+- tell a vector, a list and a data frame apart, and pull one column out with `$`?
+- use functions like `sum()` and `mean()`, and count things with comparisons?
+- turn a formula into R code, and check it with a value you already know?
+- import a data file, and check each column's type?
+- find and fix several mistakes in one piece of code?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps.
+:::
 
 **If you remember only a few things from this module:**
 
@@ -1868,6 +2856,16 @@ exercise_server(
 
 ::: {.lesson-goal}
 **By the end of this module:** I can clean up a messy data table in R and write step-by-step code that answers a question about it, like "what's the average fish length in each lake?"
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- Install a package once, then load it with `library()` each session. This module uses `dplyr`. ([Packages](#module-2-packages))
+- A data frame is a table, and `df$column` pulls one column out as a vector. ([Data structures](#module-3-data-structures))
+- Square brackets pull values out by position, like `x[c(1, 3)]`. ([Vectors](#module-3-vectors))
+- Comparisons like `==` and `>` give `TRUE` or `FALSE`, and `sum()` of them counts the `TRUE`s. Text in a comparison needs quotes. ([Functions and comparisons](#module-3-functions-and-comparisons))
+- `str()` shows each column's type, like `num` or `chr`. ([Importing data](#module-3-importing-data))
 :::
 
 In this module you'll work with a real data table: look at it, clean it up, and ask it questions, using the `dplyr` package.
@@ -4638,7 +5636,16 @@ ml_mountain_server(input, output)
 ::: {.lesson-goal}
 **By the end of this module:** I can work out by hand how a small neural network turns inputs into a prediction, and explain how training changes its weights to make better predictions.
 
-**This topic:** I can calculate what a neuron puts out, with and without ReLU, and push numbers through a small network.
+**This topic:** I can calculate what a neuron puts out, including the step that turns negative sums into 0, and push numbers through a small network.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- A linear model multiplies each input by a **weight** and adds the results: a **weighted sum**. ([the diagram in Module 8](#module-8-when-to-use-it-and-when-not))
+- `lm()` picks the weights that make the **total of squared misses** as small as possible. ([What lm() actually does](#module-8-what-lm-actually-does))
+- A **slope** says how much one thing changes when another goes up by 1. ([Linear regression](#module-6-linear-regression))
+- A model has to be judged on data it didn't learn from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
 :::
 
 A neural network is built from simple pieces called **neurons**. You've already met one: the linear model diagram at the end of Module 8, where each input is multiplied by a weight and the results are added up.
@@ -4649,7 +5656,7 @@ A neuron does three things:
 
 1. **Multiply** each input by the weight on its arrow.
 2. **Add** the results. This total is the neuron's **weighted sum**.
-3. **Apply ReLU.** If the weighted sum is negative, it becomes 0. If it's positive, it stays the same.
+3. **Apply ReLU** (short for *rectified linear unit*, the usual name for this rule). If the weighted sum is negative, it becomes 0. If it's positive, it stays the same.
 
 ```{r, echo=FALSE, fig.width=6, fig.height=3.6}
 ml_show(ml_viz_relu(), 6)
@@ -4980,7 +5987,7 @@ ml_module_chat(10, "e")
 
 **Check yourself.** Can you:
 
-- calculate what a neuron puts out, with and without ReLU, and push numbers through a small network?
+- calculate what a neuron puts out, including the step that turns negative sums into 0 (ReLU), and push numbers through a small network?
 - take gradient descent steps by hand, and explain what the step size does?
 - explain why training can get stuck on a "side hill", and how starting from several places helps?
 - read training curves and say when training should stop?

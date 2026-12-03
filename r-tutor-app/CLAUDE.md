@@ -1348,16 +1348,75 @@ future module:
         example and the exercise.
      6. `### Your turn: ...`: the existing graded exercise, unchanged.
      Wrapping-up topics end with a "Check yourself" list of that module's topic I-cans.
-     Done: every topic of Module 4 (steps in `M4_GUIDED_*`, setup-module4 chunk; worked
-     examples ask different questions of the fish data than the exercises do, and the rename
-     example uses `stream_raw`, a separate messy table, so it doesn't give away the rename
-     exercise) and Module 10 (steps in `ML_GUIDED$*`, R/ml_modules.R;
-     the climbing car's interactive became the "try it together" part). Other modules not
-     yet converted. Module goals:
+     **Required for every module (app owner, 2026-12-03):**
+     - A recap at the top of the module's first topic, right after the goal box: a
+       `::: {.lesson-recap}` "Before you start" list of everything learned earlier in THIS
+       course that the module now needs students to use, each item a one-line reminder plus
+       a link to the topic where it was taught. It reminds; it doesn't reteach. Depends on
+       module order, so recheck the recaps if modules move. **Link gotcha:** pandoc adds the
+       `section-` prefix to link targets itself, so write `[text](#module-3-vectors)`, not
+       `#section-module-3-vectors` (that renders as `#section-section-...` and goes
+       nowhere). Clicking a correct link does switch learnr to that topic (verified).
+     - Every acronym spelled out the first time it appears (ReLU = rectified linear unit,
+       etc.), and never used in a goal box or topic title before it's been defined.
+     - Every module's first topic briefly restates the topic pattern (How it works / Watch
+       it done / Try it together / Your turn), since each module is embedded on its own
+       Canvas page and students may never see Module 1's welcome.
+     Done so far: Modules 1, 2, 3, 4 and 10 (recaps included). Steps live in
+     `M1_GUIDED_*`/`M2_GUIDED_*`/`M3_GUIDED_*`/`M4_GUIDED_*` (each module's setup chunk) and
+     `ML_GUIDED$*` (R/ml_modules.R). Module 4's worked examples ask different questions of
+     the fish data than the exercises do, and its rename example uses `stream_raw`, a
+     separate messy table. Module 10's climbing-car interactive became its "try it
+     together" part. Module 1's install topic has no worked example or guided steps (the
+     install steps are themselves the walk-through); its panes topic uses a `.pane-grid`
+     picture. Module 3 adds the `creeks` and `lakes` tables (globalenv) for its data-frame
+     topic. Two quiz questions got clearer wording (same ids and choices): `help_quiz` now
+     shows the Usage line in the question, and `warning_quiz` defines NA. Remaining: 5, 6,
+     8, 9, 11-15. Module goals, all approved by the app owner (2026-12-03); use them
+     word for word in each module's first and last goal boxes:
+     - M1: "I can install R and RStudio, find my way around RStudio's panes, run a first line
+       of code, and tell which folder R reads my files from."
+     - M2: "I can run code someone hands me, load the packages it needs, switch lines on and
+       off with comments, and use an error message or `help()` to figure out what went wrong."
+     - M3: "I can store measurements in variables and vectors, use functions and comparisons
+       on them (like counting the hot days in a week of temperatures), turn a formula into R
+       code, and check that my answer is right, not just that it ran."
      - M4: "I can clean up a messy data table in R and write step-by-step code that answers
        a question about it, like 'what's the average fish length in each lake?'"
+     - M5: "I can make and fix scatter plots, bar charts and histograms with ggplot2, like
+       fish length against weight colored by species, spot a plot that runs but is still
+       wrong, and keep my scripts working on anyone's computer."
+     - M6: "I can read a fitted model's output in R, tell how well it fits and how far off its
+       predictions usually are, and decide which of two models will do better on new data,
+       like predicting a fish's weight from its length."
+     - M7: no goal (practice only).
+     - M8: "I can work out by hand how a weighted-sum model makes a prediction, either a
+       number like stream flow or a yes/no like 'is this pixel kudzu?', and choose between
+       linear, logistic, lasso/ridge and mixed-effects models for a given data set."
+     - M9: "I can follow a decision tree to a prediction and find its best first split by
+       hand, explain how random forests and boosting combine many trees, and read which
+       variables a model relies on without mistaking that for cause."
      - M10: "I can work out by hand how a small neural network turns inputs into a
        prediction, and explain how training changes its weights to make better predictions."
+     - M11: "I can explain how a computer sees an image as a grid of numbers, apply a filter
+       to pixels by hand, and describe how image models learn to find and outline things
+       like kudzu patches, and where they fail."
+     - M12: "I can explain why order matters for data like daily rain and stream flow, run a
+       simple memory model and an attention step by hand, and say how far ahead a forecast
+       can be trusted."
+     - M13: "I can treat places as points described by numbers, measure how alike two places
+       are with distance, and use that to find similar places, sort them into groups, and map
+       what changed between years."
+     - M14: "I can tell when a model is memorizing its training data, catch a test score
+       that's too good to be true, and set up an honest test, like holding out whole sites or
+       later years, that shows how the model will really do."
+     - M15: "I can judge a yes/no model, like a kudzu map, by counting its hits, misses and
+       false alarms, choose a cutoff based on which mistakes cost more, and compare models
+       across every possible cutoff."
+     Rollout plan: batches 1-3, 5-6, 8-9, 11-12, 13-15, with the app owner reviewing each
+     batch before the next. Topics with no code to practice (installing, working habits,
+     "When to use it") get a lighter shape: goal, short explanation, worked example, then a
+     check question instead of guided code steps.
      Guided-step types: `number` (with `tol`), `code` (a `template` with `___` blanks, run and
      compared by result), `choice` (radio buttons; locked once answered). Their radio ids
      end in `_in`, so `build_course_catalog.R`'s `_quiz$` filter keeps them out of the quiz
