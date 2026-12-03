@@ -1303,9 +1303,11 @@ future module:
      ML exercises even though the deployed course doesn't have them yet -- deploy soon.
    - Tutor chats can't be tested locally: the working Anthropic API key exists only in the
      Connect Cloud deployment's environment, not in the local `.Renviron` (which returns 401).
-   - Deploy: `deploy/course/` must also get `R/ml_modules.R` (flattened like the other R
-     files, with `course.Rmd`'s `source("../R/ml_modules.R")` path adjusted the same way);
-     then rebuild the dashboard catalogs with `R/build_course_catalog.R`.
+   - Deploy copies regenerated 2026-12-03: `deploy/course/` (now includes
+     `R/ml_modules.R`) and `deploy/instructor_dashboard/` (catalogs rebuilt from the
+     rendered course, so ML topics/quizzes show real names). Both need redeploying on
+     Connect Cloud. `R/dashboard_demo_data.R` now scales difficulty and dates to however
+     many modules exist (it assumed 6 before).
    - Decide the ML modules' order relative to Modules 6-7, and get advisor sign-off on the
      methods list.
 22. Remaining:

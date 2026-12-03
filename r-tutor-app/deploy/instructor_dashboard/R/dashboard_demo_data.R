@@ -14,8 +14,13 @@ make_demo_dashboard_data <- function(exercises, topic_catalog, quiz_catalog,
                                      n_students = 60, now = Sys.time(), seed = 42) {
   set.seed(seed)
   exercises <- exercises[order(exercises$module_number, exercises$order_index), ]
+  # Difficulty rises from the first module to the last over the same range
+  # however many modules there are (-0.3 to 1.2, what 0.3 x module - 0.6 gave
+  # with six modules), so adding modules doesn't make the later ones
+  # impossible for the simulated class.
+  module_pos <- match(exercises$module_number, sort(unique(exercises$module_number)))
   ex_difficulty <- stats::setNames(
-    0.3 * exercises$module_number + stats::rnorm(nrow(exercises), 0, 0.6) - 0.6,
+    -0.3 + 1.5 * (module_pos - 1) / max(1, max(module_pos) - 1) + stats::rnorm(nrow(exercises), 0, 0.6),
     exercises$exercise_id
   )
   fail_messages <- c(
@@ -49,9 +54,10 @@ make_demo_dashboard_data <- function(exercises, topic_catalog, quiz_catalog,
     ability <- stats::rnorm(1)
     chattiness <- stats::runif(1, 0, 0.8)
     dropout_per_module <- stats::runif(1, 0, 0.35)
-    # At most ~6 modules x 20h gaps plus work time, so starting 8+ days ago
-    # keeps every simulated event in the past.
-    clock <- now - as.difftime(stats::runif(1, 8, 30), units = "days")
+    # Each module starts up to 20h after the last, plus work time, so start
+    # far enough back that every simulated event stays in the past.
+    min_days <- ceiling(length(module_numbers) * 22 / 24) + 1
+    clock <- now - as.difftime(stats::runif(1, min_days, min_days + 22), units = "days")
     first_login[s] <- clock
     advance <- function(secs) clock <<- clock + secs
 
