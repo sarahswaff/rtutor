@@ -7,6 +7,7 @@ library(DBI)
 source("R/db_utils.R")
 source("R/dashboard_metrics.R")
 source("R/dashboard_demo_data.R")
+source("R/canvas_gradebook.R")
 
 # DASHBOARD_DEMO=true swaps in a synthetic class (R/dashboard_demo_data.R) so
 # the dashboard can be previewed before real data exists. Never set it on the
@@ -18,6 +19,14 @@ DEMO_MODE <- identical(tolower(Sys.getenv("DASHBOARD_DEMO")), "true")
 read_catalog <- function(file) if (file.exists(file)) read.csv(file, stringsAsFactors = FALSE) else NULL
 TOPIC_CATALOG <- read_catalog("topic_catalog.csv")
 QUIZ_CATALOG <- read_catalog("quiz_catalog.csv")
+
+# The live course's address, for the Canvas embed codes. DASHBOARD_COURSE_URL
+# overrides it.
+COURSE_URL <- Sys.getenv("DASHBOARD_COURSE_URL", "https://sarahswaff-rtutor.share.connect.posit.cloud/")
+
+# The key that turns student ID numbers into the codes stored in the database
+# (student_login_code(), R/db_utils.R). Must be the same as the course's.
+ID_KEY <- if (DEMO_MODE) DEMO_STUDENT_ID_KEY else Sys.getenv("STUDENT_ID_KEY")
 
 # Course colors (the Mountain palette, the same one the course uses): Paper
 # page, Night text and navbar, teal for data, Archivo font. Two steps of teal
@@ -114,6 +123,7 @@ dashboard_ui <- function() {
 
     nav_panel(
       "Students",
+      uiOutput("names_note"),
       card(
         card_header("All students -- click a row for details"),
         DTOutput("student_table")
@@ -158,6 +168,10 @@ dashboard_ui <- function() {
 
     nav_panel(
       "Tutor",
+      p(class = "text-muted small mt-2",
+        "Students on this tab are always shown as codes (like \"Student 3FA2C\"), never by name, even after a class list is uploaded. ",
+        "Names, ID numbers, emails and phone numbers typed into the chat are removed before a message is sent to the AI or saved, ",
+        "but other personal details can't be caught automatically."),
       layout_column_wrap(
         width = 1 / 3,
         value_box("Students who used the tutor", textOutput("tutor_pct", inline = TRUE)),
@@ -199,8 +213,41 @@ dashboard_ui <- function() {
         DTOutput("stalled_table")
       ),
       card(
-        card_header("Repeatedly asking the tutor for the answer (3+ messages)"),
+        card_header("Repeatedly asking the tutor for the answer (3+ messages; shown as codes, like the Tutor tab)"),
         DTOutput("answer_seeker_table")
+      )
+    ),
+
+    nav_panel(
+      "Canvas",
+      card(
+        card_header("1. Class list"),
+        p(class = "small mb-1",
+          "In Canvas, go to Grades > Export > Export Entire Gradebook, then upload that CSV here. ",
+          "It's used only while this page is open and is never saved. It puts names on the Students, Needs attention and grade views ",
+          "by matching each student's sign-in ID against the class list's ID columns."),
+        if (DEMO_MODE) p(class = "small", downloadLink("demo_gradebook", "Demo mode: download a made-up class list to try this with.")),
+        fileInput("gradebook_file", NULL, accept = ".csv", buttonLabel = "Upload gradebook export...", width = "420px"),
+        uiOutput("roster_summary"),
+        DTOutput("roster_table")
+      ),
+      card(
+        card_header("2. Grades to import into Canvas"),
+        p(class = "small mb-1",
+          "One column per module for exercises and one for quizzes, each 0-100: the share of that module's graded exercises ever passed, ",
+          "and of its quizzes ever answered correctly. Import the file in Canvas with Grades > Import. ",
+          "The first import creates the assignments; later imports update them, as long as the column names stay the same."),
+        uiOutput("grade_module_picker"),
+        checkboxInput("grade_zero_missing", "Give 0 to students on the class list who never signed in (otherwise left blank)", value = TRUE),
+        uiOutput("grade_download_ui"),
+        DTOutput("grade_preview")
+      ),
+      card(
+        card_header("3. Embed codes for Canvas pages"),
+        p(class = "small mb-1",
+          "Paste one into a Canvas page (Edit > the HTML Editor link). Each opens the course at that module, and its sidebar lists only that module. ",
+          "Students sign in once; the course remembers them on the other Canvas pages."),
+        uiOutput("embed_codes")
       )
     ),
 
@@ -237,19 +284,60 @@ server <- function(input, output, session) {
     refresh_tick()
     con <- get_con()
     on.exit(dbDisconnect(con))
-    if (DEMO_MODE) {
+    d <- if (DEMO_MODE) {
       # Real exercise list, synthetic everything else.
-      exercises <- load_dashboard_data(con)$exercises
+      exercises <- load_course_exercises(con)
       make_demo_dashboard_data(exercises, TOPIC_CATALOG, QUIZ_CATALOG)
     } else {
       load_dashboard_data(con)
     }
+    # Every view starts from pseudonyms; d_named() swaps in names (below).
+    d$students$display_name <- pseudonym_for(d$students$student_id)
+    d
   })
 
-  students <- reactive(student_overview(dash()))
+  # ---- Who's who ----
+  # The database has no names (see student_login_code() in R/db_utils.R).
+  # d_named(): students labeled by name where the uploaded Canvas class list
+  # matches them, else by the name they typed (the course's "name" sign-in
+  # mode, COURSE_SIGN_IN), else by pseudonym -- for grading and helping students.
+  # d_anon(): always pseudonyms -- for everything about the tutor.
+  roster <- reactiveVal(NULL)
+  roster_error <- reactiveVal(NULL)
+
+  d_anon <- dash
+  d_named <- reactive({
+    d <- d_anon()
+    if (!is.null(d$students$typed_name)) {
+      typed <- trimws(d$students$typed_name)
+      d$students$display_name <- ifelse(is.na(typed) | !nzchar(typed), d$students$display_name, typed)
+    }
+    r <- roster()
+    if (!is.null(r)) {
+      i <- match(as.character(d$students$student_id), r$student_id)
+      d$students$display_name <- ifelse(is.na(i), d$students$display_name, r$Student[i])
+    }
+    d
+  })
+
+  students <- reactive(student_overview(d_named()))
   exercises <- reactive(exercise_difficulty(dash()))
   quizzes <- reactive(quiz_summary(dash(), QUIZ_CATALOG))
-  tutor_students <- reactive(tutor_by_student(dash()))
+  tutor_students <- reactive(tutor_by_student(d_anon()))
+
+  output$names_note <- renderUI({
+    r <- roster()
+    typed <- dash()$students$typed_name
+    msg <- if (is.null(r) && any(!is.na(typed))) {
+      "Students who signed in by typing their name are shown by that name. The Tutor tab still uses codes."
+    } else if (is.null(r)) {
+      "Students are shown as codes. Upload the Canvas class list on the Canvas tab to see names here (it isn't saved)."
+    } else {
+      sprintf("Names from the uploaded class list: %d of %d students matched. Students who didn't match are shown as codes.",
+              sum(!is.na(r$student_id)), nrow(r))
+    }
+    p(class = "text-muted small mt-2", msg)
+  })
 
   exercise_label <- function(ex) sprintf("M%d: %s", ex$module_number, ex$title)
 
@@ -317,7 +405,6 @@ server <- function(input, output, session) {
       Passed = sprintf("%d / %d", s$exercises_passed, s$n_exercises),
       `Current module` = ifelse(is.na(s$current_module), "--", s$current_module),
       `Quiz first-try` = fmt_pct(s$quiz_first_try_pct),
-      `Tutor messages` = s$tutor_messages,
       check.names = FALSE
     ), selection = "single")
   })
@@ -349,13 +436,12 @@ server <- function(input, output, session) {
       Submissions = m$attempts,
       `Active time` = fmt_minutes(m$active_minutes),
       `Quizzes right first try` = sprintf("%d / %d", m$quizzes_first_try_correct, m$quizzes_answered),
-      `Tutor messages` = m$tutor_messages,
       check.names = FALSE
     )
   }, striped = TRUE, spacing = "s")
 
   output$student_stuck <- renderUI({
-    st <- stuck_students(dash(), min_attempts = 1)
+    st <- stuck_students(d_named(), min_attempts = 1)
     st <- st[st$student_id == selected_student()$student_id, ]
     if (nrow(st) == 0) return(p(class = "text-muted", "Nothing -- no exercise with a failing latest attempt."))
     tags$ul(lapply(seq_len(nrow(st)), function(i) {
@@ -365,6 +451,8 @@ server <- function(input, output, session) {
 
   output$student_timeline_table <- renderDT({
     t <- student_timeline(dash(), selected_student()$student_id, QUIZ_CATALOG)
+    # Tutor chats stay off the named views (see the Tutor tab, which uses codes).
+    t <- t[t$kind != "Tutor chat", ]
     simple_table(data.frame(
       When = fmt_time(t$at),
       Module = t$module_number,
@@ -603,7 +691,7 @@ server <- function(input, output, session) {
   # ---- Needs attention ----
 
   output$stuck_table <- renderDT({
-    s <- stuck_students(dash())
+    s <- stuck_students(d_named())
     if (nrow(s) == 0) return(simple_table(data.frame(Message = "No students currently stuck on an exercise."), dom = "t"))
     simple_table(data.frame(
       Student = s$display_name,
@@ -630,7 +718,7 @@ server <- function(input, output, session) {
   })
 
   output$answer_seeker_table <- renderDT({
-    a <- answer_seekers(dash())
+    a <- answer_seekers(d_anon())
     if (nrow(a) == 0) return(simple_table(data.frame(Message = "Nobody yet."), dom = "t"))
     simple_table(data.frame(
       Student = a$display_name,
@@ -639,6 +727,115 @@ server <- function(input, output, session) {
       `Last message` = fmt_time(a$last_message_at),
       check.names = FALSE
     ))
+  })
+
+  # ---- Canvas ----
+
+  output$demo_gradebook <- downloadHandler(
+    filename = "demo_canvas_gradebook.csv",
+    content = function(file) utils::write.csv(demo_canvas_gradebook(nrow(dash()$students)), file, row.names = FALSE, na = "")
+  )
+
+  observeEvent(input$gradebook_file, {
+    roster_error(NULL)
+    tryCatch({
+      gb <- read_canvas_gradebook(input$gradebook_file$datapath)
+      roster(match_roster(gb, dash()$students, key = ID_KEY))
+    }, error = function(e) {
+      roster(NULL)
+      roster_error(conditionMessage(e))
+    })
+  })
+
+  # A refresh can bring in new sign-ins, so re-match the same file.
+  observeEvent(dash(), {
+    req(input$gradebook_file)
+    tryCatch(roster(match_roster(read_canvas_gradebook(input$gradebook_file$datapath), dash()$students, key = ID_KEY)),
+             error = function(e) NULL)
+  }, ignoreInit = TRUE)
+
+  output$roster_summary <- renderUI({
+    if (!is.null(roster_error())) return(div(class = "alert alert-warning py-2", roster_error()))
+    r <- roster()
+    if (is.null(r)) return(NULL)
+    sm <- roster_match_summary(r, dash()$students)
+    by <- if (length(sm$matched_by) > 0) paste(sprintf("%s (%d)", names(sm$matched_by), as.integer(sm$matched_by)), collapse = ", ") else "none"
+    tagList(
+      tags$ul(class = "small",
+        tags$li(sprintf("%d students on the class list; %d signed in to the course, %d never have.", sm$roster_students, sm$matched, sm$never_signed_in)),
+        tags$li(sprintf("Matched on: %s.", by)),
+        tags$li(sprintf("%d course sign-in(s) don't match anyone on the class list (a typo in the ID, or someone not enrolled).", sm$sign_ins_not_on_roster))
+      ),
+      if (all(is.na(dash()$students$login_code))) div(class = "alert alert-warning py-2 small",
+        "The course is using name sign-in (COURSE_SIGN_IN is not \"student_id\"), so no sign-ins carry an ID to match yet. ",
+        "The class list and grade file will fill in once students sign in with their ID number.")
+      else if (sm$matched == 0 && sm$roster_students > 0) div(class = "alert alert-warning py-2 small",
+        "Nobody matched. Check that students are told to sign in with the same ID that's in one of the export's ID columns, ",
+        "and that STUDENT_ID_KEY is the same here as in the course.")
+    )
+  })
+
+  output$roster_table <- renderDT({
+    r <- roster()
+    req(r)
+    s <- students()
+    i <- match(r$student_id, as.character(s$student_id))
+    simple_table(data.frame(
+      Student = r$Student,
+      Section = if ("Section" %in% names(r)) r$Section else "",
+      `Signed in` = ifelse(is.na(r$student_id), "Never", "Yes"),
+      `Last active` = ifelse(is.na(i), "--", fmt_time(s$last_seen[i])),
+      Passed = ifelse(is.na(i), "--", sprintf("%d / %d", s$exercises_passed[i], s$n_exercises[i])),
+      check.names = FALSE
+    ), page_length = 10)
+  })
+
+  graded_modules <- reactive({
+    d <- dash()
+    mods <- sort(unique(c(d$exercises$module_number, if (!is.null(QUIZ_CATALOG)) QUIZ_CATALOG$module_number)))
+    titles <- d$exercises$module_title[match(mods, d$exercises$module_number)]
+    stats::setNames(mods, ifelse(is.na(titles), paste("Module", mods), sprintf("Module %d: %s", mods, titles)))
+  })
+
+  output$grade_module_picker <- renderUI({
+    mods <- graded_modules()
+    checkboxGroupInput("grade_modules", "Modules to include", choices = mods, selected = mods, inline = TRUE)
+  })
+
+  grade_table <- reactive({
+    r <- roster()
+    req(r, length(input$grade_modules) > 0)
+    scores <- module_scores(dash(), QUIZ_CATALOG, modules = as.integer(input$grade_modules))
+    canvas_import_table(r, scores, zero_if_never_signed_in = isTRUE(input$grade_zero_missing))
+  })
+
+  output$grade_download_ui <- renderUI({
+    if (is.null(roster())) return(p(class = "text-muted small", "Upload the class list above first."))
+    downloadButton("grade_download", "Download CSV for Canvas", class = "btn-primary btn-sm")
+  })
+
+  output$grade_download <- downloadHandler(
+    filename = function() sprintf("r_tutor_grades_%s.csv", format(Sys.Date())),
+    content = function(file) utils::write.csv(grade_table(), file, row.names = FALSE, na = "")
+  )
+
+  output$grade_preview <- renderDT({
+    g <- grade_table()
+    simple_table(g, page_length = 10, scrollX = TRUE)
+  })
+
+  output$embed_codes <- renderUI({
+    req(TOPIC_CATALOG)
+    tc <- TOPIC_CATALOG[order(TOPIC_CATALOG$module_number, TOPIC_CATALOG$topic_order), ]
+    first <- tc[!duplicated(tc$module_number), ]
+    tagList(lapply(seq_len(nrow(first)), function(i) {
+      code <- canvas_embed_code(COURSE_URL, first$module_number[i], first$topic_id[i])
+      div(class = "mb-2",
+        strong(sprintf("Module %d", first$module_number[i])),
+        tags$textarea(class = "form-control form-control-sm font-monospace", rows = 2, readonly = NA,
+                      onclick = "this.select()", code)
+      )
+    }))
   })
 }
 

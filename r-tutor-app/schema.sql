@@ -4,11 +4,16 @@
 -- =====================================================
 
 -- students: one row per learner.
--- Identity is generic for now (no roster/Canvas matching yet) --
+-- login_code is a keyed hash (HMAC-SHA256 with the STUDENT_ID_KEY secret) of
+-- the student ID number the student signs in with; the ID itself and the
+-- student's name are never stored. The instructor dashboard matches codes to
+-- an uploaded Canvas roster in memory. display_name is legacy (the old
+-- typed-name sign-in) and is NULL for every student created since 2026-12-04.
 -- first_login_at being NULL is the "has not started" signal for the dashboard.
 create table students (
   student_id      uuid primary key default gen_random_uuid(),
-  display_name    text not null,
+  login_code      text unique,
+  display_name    text,
   email           text unique,
   first_login_at  timestamptz,
   last_active_at  timestamptz,

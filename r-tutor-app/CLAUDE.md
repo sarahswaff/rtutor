@@ -33,7 +33,8 @@ retirement once `deploy/course/` is verified in production), and the instructor 
 is `deploy/instructor_dashboard/`. Each deployment needs its own copy of the relevant
 `.Renviron` variables (`SUPABASE_DB_HOST`, `SUPABASE_DB_USER`, `SUPABASE_DB_PASSWORD`,
 `ANTHROPIC_API_KEY` -- the dashboard doesn't need the last one) set in its own Connect
-Cloud dashboard settings.
+Cloud dashboard settings. Both ALSO need the same `STUDENT_ID_KEY` (see "Canvas
+integration and coded student identity").
 IMPORTANT: persistence lives in the external Postgres DB, never in local files -- this
 matters even more on a redeployed/restarted Connect Cloud instance than it did during local
 dev, since that filesystem is also ephemeral.
@@ -404,13 +405,83 @@ gotcha below) -- so it's not purely a UX nicety.
   specific bug but remains in place as legitimate hardening regardless.
 
 ## Deliberate scope decisions -- don't relitigate without a real reason
-- No password auth for students. Identified by name + email only; roster-CSV matching is
-  planned but NOT YET BUILT (deferred on purpose -- the identity table is designed to make
-  this a drop-in addition later). The instructor dashboard is different -- see below -- it
+- No password auth for students. SUPERSEDED 2026-12-04: students now sign in with their
+  student ID number, stored only as a keyed hash, and the dashboard matches it to an
+  uploaded Canvas roster -- see "Canvas integration and coded student identity" below. The instructor dashboard is different -- see below -- it
   DOES have a password gate, because it exposes every student's real data.
-- No Canvas LTI integration yet. A lightweight roster-CSV approach is planned instead; full
-  LTI SSO/gradebook integration is deferred to a later phase pending institutional approval.
+- No Canvas LTI integration, and getting one from the university is NOT an option (app
+  owner, 2026-12-03). Everything Canvas-related works without it: iframe embeds, a remembered
+  sign-in, and gradebook CSV export/import by hand (built 2026-12-04, see below).
 - Every exercise attempt is logged as its own row (explicitly chosen over update-in-place).
+
+## Canvas integration and coded student identity (2026-12-04)
+No LTI (not an option), so Canvas is integrated by hand, and student identity was rebuilt
+to keep identifiable data to a minimum (student-records privacy).
+- **The student-ID sign-in is OFF by default, on purpose** (app owner's call, 2026-12-04:
+  hold it until course testing is done).
+  `COURSE_SIGN_IN` env var (`sign_in_mode()`, read per session): unset/`name` = the original
+  type-your-name dialog, unchanged (shown immediately, no remembering); `student_id` = the
+  coded sign-in below. The migration `2026-12-04_coded_student_ids.sql` is NOT applied to the
+  live DB and isn't needed in name mode. To switch: apply the migration, set the same
+  `STUDENT_ID_KEY` on both Connect Cloud items, then set `COURSE_SIGN_IN=student_id` on the
+  course (restart only). The dashboard works either way: `load_dashboard_students()` copes
+  with no `login_code` column, and in name mode the grading views show the typed name
+  (`typed_name`) while the Tutor tab still shows codes. Everything else here (scrubbing,
+  pseudonyms, one-module mode, embed codes) is active regardless of mode. Verified in name
+  mode end to end (test student `zz_test_signin` in the live DB).
+- **Sign-in:** students type their student ID number twice (typo check), with "Remember me"
+  on by default. `student_login_ui()`/`student_login_server()` (`R/tutor_utils.R`).
+  The ID is normalized (`normalize_student_identifier()`) and turned into
+  `students.login_code` = HMAC-SHA256 with the secret **`STUDENT_ID_KEY`**
+  (`student_login_code()`, `R/db_utils.R`). The ID itself and names are never stored;
+  In student_id mode `display_name` stays NULL for new students (name mode still fills it).
+  The ID stays in `session$userData$student_identifier` only, for the chat scrubber.
+  Remembered sign-in keeps the login CODE (not the ID) in localStorage
+  (`rtutor_login_code`); on page connect the JS sends `input$remembered_login`, and a known
+  code signs straight in, otherwise the dialog shows. A remembered code never creates a
+  student. "Switch student" (bottom of the sidebar) clears it. Inside a Canvas iframe,
+  browsers partition storage per top-level site, so one sign-in covers every Canvas page.
+  Which ID students should type is the app owner's call: they prefer the student ID number
+  over the username (the username is the email prefix, easy to guess). The dashboard
+  matches against every ID column of the export, so any of them works.
+  Wording: `LOGIN_ID_LABEL`/`LOGIN_ID_HELP`.
+- **`STUDENT_ID_KEY` must be identical** in local `.Renviron` and BOTH Connect Cloud content
+  items (course and dashboard). Losing or changing it makes every existing student
+  unmatchable. Migration: `migrations/2026-12-04_coded_student_ids.sql`.
+- **One-module mode:** `?module=N` in the course URL (`module_sidebar_ui()`): the sidebar
+  shows only Module N (plus whichever module the student is in, so recap links still make
+  sense) with a "Show all modules" link; Module N's last topic swaps Next Topic for "go back
+  to Canvas". Confirmed the live Connect Cloud URL passes query strings straight to the
+  page (no wrapper frame).
+- **Dashboard Canvas tab** (`R/canvas_gradebook.R`, pure functions): upload a Canvas
+  gradebook export (Grades > Export > Entire Gradebook). `read_canvas_gradebook()` drops
+  Points Possible / posting / Test Student rows and reads everything as text;
+  `match_roster()` hashes every ID column (ID, SIS User ID, SIS Login ID, Integration ID)
+  with the key and matches `login_code`. The roster lives only in the session (never
+  saved). `module_scores()` + `canvas_import_table()` write a Grades > Import CSV: one
+  column per module for exercises and one for quizzes ("R Tutor Module N Exercises/Quizzes",
+  0-100 = share ever passed / ever answered correctly -- the gating rule), plus a Points
+  Possible row of 100. Exercises and quizzes are separate on purpose (app owner) so either
+  can be dropped later. Column names must stay stable: a new name makes Canvas create a new
+  assignment. Also generates per-module iframe embed codes (`canvas_embed_code()`,
+  `DASHBOARD_COURSE_URL` overrides the course address). Not yet tried against a real Canvas
+  import: check the Points Possible handling on a sandbox course first.
+- **Pseudonyms:** the dashboard labels every student `pseudonym_for(student_id)` ("Student
+  3FA2C"), set in `dash()`. `d_named()` swaps in roster names where matched, else the typed
+  name (name mode), else keeps the code (Students, stuck/stalled, Canvas tab). `d_anon()` = always codes: the whole Tutor tab, the transcript
+  browser and "repeatedly asking for the answer". Named views no longer show tutor-message
+  counts or chat rows in the timeline, so codes can't be trivially lined up with names.
+- **Chat scrubbing:** `scrub_chat_text()`/`scrub_chat_input()` (`R/tutor_utils.R`) run
+  inside the live course on every student chat message, BEFORE it goes to Anthropic or
+  `chat_logs` (both `wire_tutor_chat()` and `wire_standalone_chat()`). Regex only (no AI, no
+  key, nothing to run by hand): emails, phone numbers, 9-digit numbers, the student's own
+  sign-in ID, Auburn-style usernames (3 letters + 4 digits, skipped when it looks like R
+  code or the digits look like a year). Can't catch names or other free text.
+- **Known gap:** Module 1's "Quick system check" exercise asks students to type their own
+  name, which is stored in `exercise_attempts.submitted_code` and sent to the tutor as
+  context. Not changed (content decision for the app owner).
+- **Demo mode:** demo students sign in with made-up IDs under `DEMO_STUDENT_ID_KEY`; the
+  Canvas tab offers a fake class list (`demo_canvas_gradebook()`) to upload.
 
 ## Instructor dashboard (`instructor_dashboard/app.R`)
 

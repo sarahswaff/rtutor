@@ -25,9 +25,72 @@ get_con <- function() {
   )
 }
 
-#' Look up a student by display name (temporary identity scheme --
-#' no roster/Canvas matching yet). Creates a new student row if one
-#' doesn't already exist, and stamps first_login_at / last_active_at.
+# ---------------------------------------------------------------------------
+# Coded student identity (2026-12-04).
+# Students sign in with their student ID number, but the database never
+# stores it, or their name. It stores only `login_code`: a keyed hash
+# (HMAC-SHA256) of the ID, made with the secret STUDENT_ID_KEY. Without that
+# key the codes can't be turned back into IDs, even by someone holding the
+# whole database. The instructor dashboard rebuilds names only in memory,
+# from a Canvas gradebook export the instructor uploads (see
+# R/canvas_gradebook.R), by hashing the roster's ID columns with the same key.
+#
+# STUDENT_ID_KEY must be identical in the course and the dashboard (local
+# .Renviron and both Connect Cloud content items). If it's lost or changed,
+# every existing student becomes unmatchable, so keep a copy somewhere safe.
+# ---------------------------------------------------------------------------
+
+#' Make an ID typed by a student and the same ID read from a Canvas export
+#' compare equal: trim, lowercase, and drop spaces and dashes. Leading zeros
+#' are kept (it's text, not a number).
+normalize_student_identifier <- function(x) {
+  x <- tolower(trimws(as.character(x)))
+  gsub("[[:space:]-]", "", x)
+}
+
+#' The stored code for a student ID. Vectorized over `identifier`.
+student_login_code <- function(identifier, key = Sys.getenv("STUDENT_ID_KEY")) {
+  if (!nzchar(key)) {
+    stop("STUDENT_ID_KEY is not set, so student IDs can't be coded. Add it to .Renviron (and the Connect Cloud settings).")
+  }
+  ids <- normalize_student_identifier(identifier)
+  vapply(ids, function(id) {
+    if (is.na(id) || !nzchar(id)) NA_character_ else digest::hmac(key, id, algo = "sha256")
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Find the student with this login code, creating them on first sign-in.
+#' Stamps first_login_at / last_active_at like get_or_create_student().
+get_or_create_student_by_code <- function(con, login_code) {
+  existing <- find_student_by_code(con, login_code)
+  if (!is.null(existing)) {
+    dbExecute(con, "UPDATE students SET last_active_at = now() WHERE student_id = $1",
+              params = list(existing))
+    return(existing)
+  }
+  dbGetQuery(
+    con,
+    "INSERT INTO students (login_code, first_login_at, last_active_at)
+     VALUES ($1, now(), now())
+     RETURNING student_id",
+    params = list(login_code)
+  )$student_id[1]
+}
+
+#' The student_id for a login code, or NULL if no student has it. Used for a
+#' remembered sign-in, which should never create a new student.
+find_student_by_code <- function(con, login_code) {
+  if (is.null(login_code) || !nzchar(login_code)) return(NULL)
+  res <- dbGetQuery(con, "SELECT student_id FROM students WHERE login_code = $1",
+                    params = list(login_code))
+  if (nrow(res) == 0) NULL else res$student_id[1]
+}
+
+#' LEGACY: sign-in by typed name, used before 2026-12-04 and still called by
+#' the retired per-module Rmds (tutorials/module_1.Rmd ... module_5.Rmd).
+#' course.Rmd uses get_or_create_student_by_code() instead.
+#' Creates a new student row if one doesn't already exist, and stamps
+#' first_login_at / last_active_at.
 get_or_create_student <- function(con, display_name) {
   existing <- dbGetQuery(
     con,
@@ -174,6 +237,36 @@ fix_int64_cols <- function(df) {
   df
 }
 
+#' Students for the dashboard. Works before and after
+#' migrations/2026-12-04_coded_student_ids.sql: login_code is NA where the
+#' column doesn't exist yet. The typed name (from the course's "name" sign-in
+#' mode) comes back as `typed_name`, NOT `display_name`: the dashboard sets
+#' display_name itself (pseudonyms, roster names, or typed names on the
+#' grading views only).
+load_dashboard_students <- function(con) {
+  st <- fix_int64_cols(dbGetQuery(con, "SELECT * FROM students"))
+  if (!"login_code" %in% names(st)) st$login_code <- rep(NA_character_, nrow(st))
+  data.frame(
+    student_id = st$student_id,
+    login_code = st$login_code,
+    typed_name = st$display_name,
+    first_login_at = st$first_login_at,
+    last_active_at = st$last_active_at,
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Every graded exercise with its module, in course order. Also used on its
+#' own by the dashboard's demo mode, which simulates everything else.
+load_course_exercises <- function(con) {
+  fix_int64_cols(dbGetQuery(con, "
+    SELECT e.exercise_id, e.exercise_key, e.title, e.order_index,
+           m.module_number, m.title AS module_title
+    FROM exercises e JOIN modules m ON m.module_id = e.module_id
+    ORDER BY m.module_number, e.order_index
+  "))
+}
+
 #' Every raw table the instructor dashboard needs, in one round trip. All
 #' dashboard numbers are computed in R from this list (R/dashboard_metrics.R)
 #' rather than in per-chart SQL -- at a single course's scale (hundreds of
@@ -184,13 +277,8 @@ fix_int64_cols <- function(df) {
 load_dashboard_data <- function(con) {
   q <- function(sql) fix_int64_cols(dbGetQuery(con, sql))
   list(
-    students = q("SELECT student_id, display_name, first_login_at, last_active_at FROM students"),
-    exercises = q("
-      SELECT e.exercise_id, e.exercise_key, e.title, e.order_index,
-             m.module_number, m.title AS module_title
-      FROM exercises e JOIN modules m ON m.module_id = e.module_id
-      ORDER BY m.module_number, e.order_index
-    "),
+    students = load_dashboard_students(con),
+    exercises = load_course_exercises(con),
     attempts = q("
       SELECT attempt_id, student_id, exercise_id, submitted_code, passed,
              gradethis_message, created_at

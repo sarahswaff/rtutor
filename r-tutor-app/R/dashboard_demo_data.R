@@ -42,9 +42,11 @@ make_demo_dashboard_data <- function(exercises, topic_catalog, quiz_catalog,
   quiz_difficulty <- stats::setNames(stats::rnorm(length(quiz_keys), 0, 0.8), quiz_keys)
   module_numbers <- sort(unique(exercises$module_number))
 
+  # Each demo student "signs in" with a made-up ID number, stored only as its
+  # keyed code, exactly like a real student (see demo_canvas_gradebook()).
   students <- data.frame(
     student_id = sprintf("demo-%03d", seq_len(n_students)),
-    display_name = sprintf("Demo Student %02d", seq_len(n_students))
+    login_code = student_login_code(demo_student_ids(n_students), key = DEMO_STUDENT_ID_KEY)
   )
   attempts <- list(); chats <- list(); activity <- list(); quiz <- list()
   first_login <- last_active <- rep(now, n_students)
@@ -148,4 +150,38 @@ make_demo_dashboard_data <- function(exercises, topic_catalog, quiz_catalog,
     activity = activity,
     quiz = quiz
   )
+}
+
+# ---------------------------------------------------------------------------
+# A fake Canvas class list to go with the demo class, so the dashboard's
+# Canvas tab can be tried without real student data. Download it from the
+# Canvas tab in demo mode, then upload it there.
+# ---------------------------------------------------------------------------
+
+#' Demo mode signs IDs with this key instead of STUDENT_ID_KEY.
+DEMO_STUDENT_ID_KEY <- "demo-key-not-secret"
+
+demo_student_ids <- function(n) sprintf("900100%03d", seq_len(n))
+
+#' A Canvas-style gradebook export for the demo class: every simulated
+#' student (matched on SIS User ID), plus two who never signed in, a Test
+#' Student and Canvas's Points Possible row.
+demo_canvas_gradebook <- function(n_students = 60) {
+  n <- n_students + 2
+  roster <- data.frame(
+    Student = c(sprintf("Student, Demo %02d", seq_len(n))),
+    ID = as.character(400000 + seq_len(n)),
+    `SIS User ID` = demo_student_ids(n),
+    `SIS Login ID` = sprintf("dmo%04d", seq_len(n)),
+    Section = rep(c("Demo Section 001", "Demo Section 002"), length.out = n),
+    `Old Homework (1001)` = "",
+    check.names = FALSE
+  )
+  points <- roster[1, ]
+  points[1, ] <- ""
+  points$Student <- "    Points Possible"
+  points$`Old Homework (1001)` <- "10"
+  test <- roster[1, ]
+  test[1, ] <- c("Student, Test", "499999", "", "", "Demo Section 001", "")
+  rbind(points, roster, test)
 }

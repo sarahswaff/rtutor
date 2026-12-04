@@ -100,12 +100,16 @@ M1_GUIDED_WD <- list(
 
 ```{r, context="server"}
 # --- Identity capture -------------------------------------------------
-# Every tutorial session starts by asking for a name. This is a
-# deliberately simple stand-in for real identity -- no roster/Canvas
-# matching yet. The resulting student_id is stored on session$userData,
-# which is the safe, session-scoped place to keep it so that exercise
-# checking code (which runs in a more isolated context) can still reach
-# it via shiny::getDefaultReactiveDomain().
+# See student_login_ui()/student_login_server() in R/tutor_utils.R. The
+# COURSE_SIGN_IN environment variable picks the mode: "name" (default) is
+# the original type-your-name dialog; "student_id" signs in with a student
+# ID number, stores only a keyed hash of it (student_login_code() in
+# R/db_utils.R) and remembers it in the browser, so a course embedded on
+# several Canvas pages asks only once. "student_id" needs the 2026-12-04
+# migration applied first. The resulting student_id is stored
+# on session$userData, which is the safe, session-scoped place to keep it
+# so that exercise checking code (which runs in a more isolated context)
+# can still reach it via shiny::getDefaultReactiveDomain().
 #
 # Also computes the "welcome back" progress banner (below, in the Module 1
 # Welcome topic) for a returning student -- see get_student_progress() in
@@ -120,25 +124,9 @@ activity_tracker_server(input, session)
 # can register. See gating_ui()/gating_server() in R/tutor_utils.R.
 gating_server(input, session)
 
-showModal(modalDialog(
-  title = "Welcome!",
-  "Please enter your name to begin this tutorial.",
-  textInput("student_name", label = NULL, placeholder = "Your name"),
-  footer = actionButton("submit_name", "Start Tutorial"),
-  easyClose = FALSE
-))
-
-observeEvent(input$submit_name, {
-  req(input$student_name)
-  tryCatch({
-    con <- get_con()
-    sid <- get_or_create_student(con, trimws(input$student_name))
+student_login_server(input, output, session, on_login = function(con, sid) {
     progress <- get_student_progress(con, sid)
     gate_load_student(session, con, sid)
-    dbDisconnect(con)
-
-    session$userData$student_id <- sid
-    removeModal()
 
     if (progress$exercises_passed > 0) {
       output$welcome_back_banner <- renderUI({
@@ -156,14 +144,6 @@ observeEvent(input$submit_name, {
         tags$div(class = "alert alert-info", message_text)
       })
     }
-  }, error = function(e) {
-    showModal(modalDialog(
-      title = "Couldn't connect",
-      paste("There was a problem saving your name (database error):", conditionMessage(e)),
-      footer = actionButton("submit_name", "Try again"),
-      easyClose = FALSE
-    ))
-  })
 })
 ```
 
@@ -292,6 +272,7 @@ bs5_theme_dependencies()
 
 ```{r, echo=FALSE}
 tagList(
+  student_login_ui(),
   activity_tracker_ui(),
   lesson_styles_ui(),
   gating_ui(exempt_topic_prefixes = "section-module-7"),

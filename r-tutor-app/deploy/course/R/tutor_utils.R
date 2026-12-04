@@ -766,7 +766,7 @@ wire_standalone_chat <- function(chat_id, accordion_id, panel_value, system_prom
 
   shiny::observeEvent(input[[paste0(chat_id, "_user_input")]], {
     shiny::req(client())
-    user_input_raw <- input[[paste0(chat_id, "_user_input")]]
+    user_input_raw <- scrub_chat_input(input[[paste0(chat_id, "_user_input")]], session)
     stream <- client()$stream_async(!!!user_input_raw)
     promises::then(
       shinychat::chat_append(chat_id, stream, session = session),
@@ -837,8 +837,10 @@ wire_tutor_chat <- function(exercise_key, chat_id, accordion_id, panel_value, in
     # input$..._user_input is always a list of ellmer Content (even with
     # allow_attachments = FALSE, in the installed shinychat version) --
     # splice it into stream_async() per shinychat's own convention, and
-    # flatten it to plain text for the DB log.
-    user_input_raw <- input[[paste0(chat_id, "_user_input")]]
+    # flatten it to plain text for the DB log. Scrubbed first (see
+    # scrub_chat_text()), so neither the AI service nor the database ever
+    # gets an email, phone number or ID typed into the chat.
+    user_input_raw <- scrub_chat_input(input[[paste0(chat_id, "_user_input")]], session)
     user_text <- if (is.character(user_input_raw)) {
       paste(user_input_raw, collapse = "")
     } else {
@@ -889,6 +891,247 @@ wire_tutor_chat <- function(exercise_key, chat_id, accordion_id, panel_value, in
         message(paste("Tutor response failed:", conditionMessage(e)))
       }
     )
+  })
+}
+
+# --- Chat scrubbing (2026-12-04) --------------------------------------------
+# Student chat messages pass through scrub_chat_text() before they are sent to
+# the AI service or saved in chat_logs. Plain regular expressions, no AI and no
+# API key, and it runs inside the course app itself (on Connect Cloud), at the
+# moment the message is sent -- nothing to run by hand afterward.
+# It catches things with a recognizable shape: email addresses, phone numbers,
+# 9-digit ID numbers, Auburn-style usernames (three letters + four digits) and
+# the student's own sign-in ID. It can NOT catch names or other free-text
+# details ("I'm Ana from the Smith lab"); a research export still needs a
+# human read-through for those.
+
+SCRUB_PATTERNS <- list(
+  list(pattern = "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", label = "[email removed]"),
+  list(pattern = "(?<![\\w.])(\\+?1[ .-]?)?(\\(\\d{3}\\)\\s*|\\d{3}[ .-]?)\\d{3}[ .-]?\\d{4}(?![\\w.])", label = "[phone removed]"),
+  list(pattern = "(?<![\\w.])\\d{3}[ -]?\\d{2}[ -]?\\d{4}(?![\\w.])", label = "[ID number removed]"),
+  # Not when it looks like an R name: after ( [ , $ . or a quote, or before
+  # <- = ( [ $ ) , or .something (a file name). Four digits that look like a
+  # year (19xx/20xx) are left alone too, since names like obs2023 are common
+  # in data code; usernames ending in such digits are missed.
+  list(pattern = "(?<![\\w.$(\\[,\"'])[A-Za-z]{3}(?!19|20)[0-9]{4}(?!\\w|\\.\\w|\\s*(<-|=|\\(|\\[|\\$|\\)|,))", label = "[username removed]")
+)
+
+#' Remove contact details and ID numbers from one piece of chat text.
+#' `own_id`: the student's own sign-in ID (kept only in session memory), also
+#' removed wherever it appears.
+scrub_chat_text <- function(text, own_id = NULL) {
+  if (!is.character(text)) return(text)
+  out <- text
+  if (!is.null(own_id) && !is.na(own_id) && nchar(own_id) >= 4) {
+    # Match the ID even if typed with spaces or dashes between characters.
+    chars <- strsplit(own_id, "")[[1]]
+    chars <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", chars)
+    id_pattern <- paste(chars, collapse = "[ -]?")
+    out <- gsub(id_pattern, "[ID removed]", out, ignore.case = TRUE, perl = TRUE)
+  }
+  for (p in SCRUB_PATTERNS) out <- gsub(p$pattern, p$label, out, perl = TRUE)
+  out
+}
+
+#' Scrub a shinychat user-input value (a character vector, or a list whose
+#' text parts are character strings), keeping its shape so it can still be
+#' spliced into stream_async().
+scrub_chat_input <- function(user_input_raw, session = NULL) {
+  own_id <- if (!is.null(session)) session$userData$student_identifier else NULL
+  if (is.character(user_input_raw)) return(scrub_chat_text(user_input_raw, own_id))
+  if (is.list(user_input_raw)) {
+    return(lapply(user_input_raw, function(part) if (is.character(part)) scrub_chat_text(part, own_id) else part))
+  }
+  user_input_raw
+}
+
+# --- Student sign-in (2026-12-04) --------------------------------------------
+# TWO MODES, chosen by the COURSE_SIGN_IN environment variable (read per
+# session, so changing it on Connect Cloud needs only a restart):
+#   "name" (the default, and what the course has always done): students type
+#     their name; no remembering, no coded ID. Needs no database change.
+#   "student_id": the coded sign-in described below. Needs
+#     migrations/2026-12-04_coded_student_ids.sql applied and STUDENT_ID_KEY
+#     set first. Held back on purpose (app owner, 2026-12-04) while the course
+#     is still being tested.
+#
+# In "student_id" mode, students sign in with their student ID number. Only a keyed hash of it is
+# stored (see student_login_code() in R/db_utils.R); the ID itself stays in
+# this session's memory, only so the chat scrubber can remove it.
+#
+# "Remember me" keeps the login code (not the ID) in the browser's
+# localStorage, so a student who opens the course on several Canvas pages
+# signs in once. Inside a Canvas iframe, browsers keep that storage separate
+# per top-level site, so it's remembered across every Canvas page that embeds
+# the course, and separately from visiting the course directly. If the browser
+# blocks storage, students simply sign in each time.
+
+#' "name" or "student_id"; anything else counts as "name".
+sign_in_mode <- function() {
+  if (identical(tolower(Sys.getenv("COURSE_SIGN_IN")), "student_id")) "student_id" else "name"
+}
+
+LOGIN_ID_LABEL <- "Student ID number"
+LOGIN_ID_HELP <- "Use the same ID number each time, so your progress follows you and your instructor can match it to the class list."
+LOGIN_STORAGE_KEY <- "rtutor_login_code"
+
+#' Page-side half of the sign-in: reports any remembered login code to the
+#' server, stores/clears it on request, and shows a "Not you? Switch" link
+#' once signed in. Goes in course.Rmd's top tagList.
+student_login_ui <- function() {
+  htmltools::tagList(
+    htmltools::tags$style(htmltools::HTML("
+#rtutor-signed-in { font-size: 0.85em; padding: 10px 12px; color: #CFE3DF; border-top: 1px solid #3A5155; margin-top: 8px; }
+#rtutor-signed-in a { color: #F2A33A; cursor: pointer; text-decoration: underline; }
+")),
+    htmltools::tags$script(htmltools::HTML(sprintf("
+(function() {
+  var KEY = '%s';
+  function getCode() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  var sent = false;
+  function report() {
+    if (sent || !window.Shiny || !Shiny.setInputValue) return;
+    sent = true;
+    Shiny.setInputValue('remembered_login', { code: getCode(), nonce: Math.random() });
+  }
+  $(document).on('shiny:connected', report);
+  if (window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected && Shiny.shinyapp.isConnected()) report();
+
+  function switchStudent() {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    location.reload();
+  }
+  function showSignedIn() {
+    if (document.getElementById('rtutor-signed-in')) return;
+    var box = document.createElement('div');
+    box.id = 'rtutor-signed-in';
+    box.appendChild(document.createTextNode('Signed in. Not you? '));
+    var a = document.createElement('a');
+    a.textContent = 'Switch student';
+    a.setAttribute('role', 'button');
+    a.setAttribute('tabindex', '0');
+    a.addEventListener('click', switchStudent);
+    a.addEventListener('keydown', function(e) { if (e.key === 'Enter') switchStudent(); });
+    box.appendChild(a);
+    var side = document.getElementById('tutorial-topic');
+    if (side) side.appendChild(box);
+    else { box.style.position = 'fixed'; box.style.left = '8px'; box.style.bottom = '8px'; box.style.background = '#1C2B2E'; document.body.appendChild(box); }
+  }
+
+  Shiny.addCustomMessageHandler('rtutor_login', function(msg) {
+    try {
+      if (msg.remember && msg.code) localStorage.setItem(KEY, msg.code);
+      if (msg.forget) localStorage.removeItem(KEY);
+    } catch (e) {}
+    if (msg.signed_in) showSignedIn();
+  });
+})();
+", LOGIN_STORAGE_KEY)))
+  )
+}
+
+#' Server-side half of the sign-in. Waits for the page to connect. In "name"
+#' mode it then shows the original name dialog. In "student_id" mode it signs a
+#' student with a known remembered code straight in, and otherwise shows the
+#' student ID dialog. `on_login(con, student_id)` runs after every
+#' successful sign-in, with session$userData$student_id already set (use it
+#' for the welcome-back banner, gate_load_student(), etc.).
+student_login_server <- function(input, output, session, on_login = function(con, student_id) NULL) {
+  login_modal <- function(error = NULL) {
+    shiny::modalDialog(
+      title = "Welcome!",
+      shiny::p("Sign in with your student ID number to begin."),
+      shiny::textInput("login_id", LOGIN_ID_LABEL, width = "100%"),
+      shiny::textInput("login_id_confirm", "Type it again to check", width = "100%"),
+      shiny::checkboxInput("login_remember", "Remember me on this computer", value = TRUE),
+      shiny::p(class = "text-muted small", LOGIN_ID_HELP),
+      if (!is.null(error)) shiny::div(class = "alert alert-warning py-2", error),
+      footer = shiny::actionButton("login_submit", "Start"),
+      easyClose = FALSE
+    )
+  }
+
+  name_modal <- function(error = NULL) {
+    shiny::modalDialog(
+      title = "Welcome!",
+      "Please enter your name to begin this tutorial.",
+      shiny::textInput("student_name", label = NULL, placeholder = "Your name"),
+      if (!is.null(error)) shiny::div(class = "alert alert-warning py-2 mt-2", error),
+      footer = shiny::actionButton("submit_name", "Start Tutorial"),
+      easyClose = FALSE
+    )
+  }
+
+  # "name" mode: the original sign-in, unchanged apart from where it lives.
+  # Shown straight away, as before, without waiting on the page's script.
+  if (sign_in_mode() == "name") shiny::showModal(name_modal())
+  shiny::observeEvent(input$submit_name, {
+    shiny::req(input$student_name)
+    tryCatch({
+      con <- get_con()
+      on.exit(dbDisconnect(con), add = TRUE)
+      sid <- get_or_create_student(con, trimws(input$student_name))
+      session$userData$student_id <- sid
+      on_login(con, sid)
+      shiny::removeModal()
+    }, error = function(e) {
+      shiny::showModal(name_modal(paste("There was a problem saving your name (database error):", conditionMessage(e))))
+    })
+  })
+
+  finish <- function(con, sid, code, remember) {
+    session$userData$student_id <- sid
+    on_login(con, sid)
+    session$sendCustomMessage("rtutor_login", list(
+      code = if (remember) code else "", remember = remember, forget = !remember, signed_in = TRUE
+    ))
+  }
+
+  # Remembered sign-in: fires once, as soon as the page connects.
+  shiny::observeEvent(input$remembered_login, once = TRUE, {
+    if (sign_in_mode() == "name") return()
+    code <- input$remembered_login$code
+    signed_in <- FALSE
+    if (!is.null(code) && nzchar(code)) {
+      tryCatch({
+        con <- get_con()
+        on.exit(dbDisconnect(con), add = TRUE)
+        sid <- find_student_by_code(con, code)
+        if (!is.null(sid)) {
+          dbExecute(con, "UPDATE students SET last_active_at = now() WHERE student_id = $1", params = list(sid))
+          finish(con, sid, code, remember = TRUE)
+          signed_in <- TRUE
+        }
+      }, error = function(e) message(paste("Remembered sign-in failed:", conditionMessage(e))))
+    }
+    if (!signed_in) shiny::showModal(login_modal())
+  })
+
+  shiny::observeEvent(input$login_submit, {
+    id <- normalize_student_identifier(input$login_id)
+    id2 <- normalize_student_identifier(input$login_id_confirm)
+    problem <- if (!nzchar(id)) {
+      "Please type your student ID number."
+    } else if (!grepl("^[a-z0-9]{4,20}$", id)) {
+      "That doesn't look like an ID number. Use only letters and numbers."
+    } else if (!identical(id, id2)) {
+      "The two entries don't match. Please type your ID number again in both boxes."
+    }
+    if (!is.null(problem)) {
+      shiny::showModal(login_modal(problem))
+      return()
+    }
+    tryCatch({
+      code <- student_login_code(id)
+      con <- get_con()
+      on.exit(dbDisconnect(con), add = TRUE)
+      sid <- get_or_create_student_by_code(con, code)
+      session$userData$student_identifier <- id
+      shiny::removeModal()
+      finish(con, sid, code, remember = isTRUE(input$login_remember))
+    }, error = function(e) {
+      shiny::showModal(login_modal(paste("There was a problem signing you in:", conditionMessage(e))))
+    })
   })
 }
 
@@ -1345,6 +1588,14 @@ module_tutor_panel_ui <- function(accordion_id, chat_id) {
 #' link, keep working. Module number comes from each topic's anchor
 #' (#section-module-N-...); a topic without one is left ungrouped.
 #'
+#' One-module mode, for Canvas: with `?module=N` in the page address (e.g.
+#' an iframe src of `.../?module=3#section-module-3-welcome-back`), the
+#' sidebar shows only Module N, plus whichever module the student is
+#' currently in (so a "Before you start" link back to an earlier module
+#' still shows where they are), and a "Show all modules" link. On Module N's
+#' last topic, Next Topic is replaced by a note to go back to Canvas.
+#' Without the parameter nothing changes.
+#'
 #' `titles`: named character vector, module number -> title.
 module_sidebar_ui <- function(titles) {
   htmltools::tagList(
@@ -1356,11 +1607,62 @@ module_sidebar_ui <- function(titles) {
 #tutorial-topic li.module-group-header.has-current, #tutorial-topic li.module-group-header.has-current * { color: #F2A33A !important; }
 #tutorial-topic li.module-group-item { padding-left: 14px; }
 #tutorial-topic li.module-group-item.module-collapsed { display: none !important; }
+#tutorial-topic li.module-focus-hidden { display: none !important; }
+#tutorial-topic li.module-focus-showall { list-style: none; padding: 8px 10px 8px 4px; font-size: 0.85em; border-top: 1px solid #3A5155; margin-top: 4px; }
+#tutorial-topic li.module-focus-showall a { color: #A8D1CF; cursor: pointer; text-decoration: underline; }
+.module-focus-end-note { margin-top: 12px; }
 ")),
     htmltools::tags$script(htmltools::HTML(sprintf("
 (function() {
   var TITLES = %s;
   var built = false;
+  var FOCUS = (function() {
+    var m = null;
+    try { m = new URLSearchParams(window.location.search).get('module'); } catch (e) {}
+    return (m && /^[0-9]+$/.test(m) && TITLES[m]) ? m : null;
+  })();
+
+  // One-module mode: hide every other module's entries, except the module
+  // the student is currently in.
+  function applyFocus(currentNum) {
+    if (!FOCUS) return;
+    document.querySelectorAll('#tutorial-topic li.module-group-header, #tutorial-topic li.module-group-item').forEach(function(li) {
+      var n = li.getAttribute('data-module');
+      li.classList.toggle('module-focus-hidden', n !== FOCUS && n !== currentNum);
+    });
+  }
+
+  function showAllModules() {
+    FOCUS = null;
+    document.querySelectorAll('#tutorial-topic .module-focus-hidden').forEach(function(li) { li.classList.remove('module-focus-hidden'); });
+    var s = document.querySelector('#tutorial-topic li.module-focus-showall');
+    if (s) s.remove();
+  }
+
+  // On the focused module's last topic, swap Next Topic for a note.
+  function markModuleEnd(ul) {
+    var link = document.createElement('a');
+    link.textContent = 'Show all modules';
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    link.addEventListener('click', showAllModules);
+    link.addEventListener('keydown', function(e) { if (e.key === 'Enter') showAllModules(); });
+    var li = document.createElement('li');
+    li.className = 'module-focus-showall';
+    li.appendChild(link);
+    ul.appendChild(li);
+
+    var sections = document.querySelectorAll('div.section.level2[id^=\"section-module-' + FOCUS + '-\"]');
+    var last = sections[sections.length - 1];
+    if (!last) return;
+    var next = last.querySelector('.topicActions button[data-i18n=\"button.nexttopic\"]');
+    if (next) next.style.display = 'none';
+    var note = document.createElement('div');
+    note.className = 'module-focus-end-note alert alert-info';
+    note.textContent = 'This is the end of Module ' + FOCUS + '. Go back to Canvas for what comes next.';
+    var actions = last.querySelector('.topicActions');
+    if (actions) actions.parentNode.insertBefore(note, actions); else last.appendChild(note);
+  }
 
   function moduleOf(li) {
     var a = li.querySelector('a');
@@ -1385,6 +1687,7 @@ module_sidebar_ui <- function(titles) {
     document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) {
       h.classList.toggle('has-current', h.getAttribute('data-module') === num);
     });
+    applyFocus(num);
     if (num && num !== currentModule) {
       currentModule = num;
       document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) {
@@ -1433,6 +1736,10 @@ module_sidebar_ui <- function(titles) {
       }
     });
     document.querySelectorAll('#tutorial-topic li.module-group-header').forEach(function(h) { setOpen(h.getAttribute('data-module'), false); });
+    if (FOCUS) {
+      markModuleEnd(ul);
+      setOpen(FOCUS, true);
+    }
     syncCurrent();
     new MutationObserver(syncCurrent).observe(ul, { subtree: true, attributes: true, attributeFilter: ['class'] });
     return true;

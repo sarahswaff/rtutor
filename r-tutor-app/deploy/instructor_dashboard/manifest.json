@@ -2467,19 +2467,22 @@
   },
   "files": {
     "app.R": {
-      "checksum": "458cbd6e219cdd445d6477522bca7238"
+      "checksum": "978bc322242716a411317246723787a6"
     },
     "quiz_catalog.csv": {
       "checksum": "d5b8b12c8950ea91ac900c581b86b544"
     },
+    "R/canvas_gradebook.R": {
+      "checksum": "27dbef3c9e85ac346786d9e5f747c6f1"
+    },
     "R/dashboard_demo_data.R": {
-      "checksum": "ae9447fa56439886fd73059f80e8f4fd"
+      "checksum": "693f397997b048d9709ff2a8723cbb1f"
     },
     "R/dashboard_metrics.R": {
       "checksum": "3a84d8c35bc31e5b4b90bdeed29c2e64"
     },
     "R/db_utils.R": {
-      "checksum": "03994e92f12508d4f4688cc38f741ee1"
+      "checksum": "4c1326a341830850815214e349fa5aa0"
     },
     "topic_catalog.csv": {
       "checksum": "ee522cc7eb4e679f592ce5702580f10f"
