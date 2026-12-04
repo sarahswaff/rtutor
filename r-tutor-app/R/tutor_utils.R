@@ -1510,6 +1510,7 @@ input[type=radio], input[type=checkbox] { accent-color: #237485; }
 .hl-table tr.hl-g2 td { background: #E4E2D2; }
 .hl-table tr.hl-gstart td { border-top: 3px solid #1C2B2E; }
 .lesson-recap { border-left: 5px solid #5EA3AC; background: #E4E2D2; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
+.topics p > img, .topics .figure img { max-width: 100%; height: auto; }
 .pane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 560px; margin: 8px 0 14px 0; }
 .pane-grid > div { border: 2px solid #3E5357; border-radius: 4px; padding: 8px 10px; background: white; min-height: 4.5em; }
 ")),

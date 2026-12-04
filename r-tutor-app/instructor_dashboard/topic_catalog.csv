@@ -86,21 +86,24 @@
 "module-12-forecasting",12,"Forecasting",85
 "module-12-when-to-use-it-and-when-not",12,"When to use it, and when not",86
 "module-12-wrapping-up",12,"Wrapping up",87
-"module-13-embeddings-what-the-64-numbers-are",13,"Embeddings: what the 64 numbers are",88
-"module-13-seeing-64-dimensions-pca",13,"Seeing 64 dimensions: PCA",89
-"module-13-finding-groups-without-labels-k-means",13,"Finding groups without labels: k-means",90
-"module-13-change-over-time",13,"Change over time",91
-"module-13-when-to-use-it-and-when-not",13,"When to use it, and when not",92
-"module-13-wrapping-up",13,"Wrapping up",93
-"module-14-overfitting",14,"Overfitting",94
-"module-14-cross-validation",14,"Cross-validation",95
-"module-14-leakage",14,"Leakage",96
-"module-14-validating-across-space-and-time",14,"Validating across space and time",97
-"module-14-the-field-learning-loop",14,"The field-learning loop",98
-"module-14-wrapping-up",14,"Wrapping up",99
-"module-15-the-confusion-matrix",15,"The confusion matrix",100
-"module-15-precision-recall-and-the-cutoff",15,"Precision, recall and the cutoff",101
-"module-15-scores-vs.-probabilities",15,"Scores vs. probabilities",102
-"module-15-roc-curves-and-auc",15,"ROC curves and AUC",103
-"module-15-which-number-should-you-report",15,"Which number should you report?",104
-"module-15-wrapping-up",15,"Wrapping up",105
+"module-13-welcome-back",13,"Welcome back",88
+"module-13-embeddings-what-the-64-numbers-are",13,"Embeddings: what the 64 numbers are",89
+"module-13-seeing-64-dimensions-principal-components",13,"Seeing 64 dimensions: principal components",90
+"module-13-finding-groups-without-labels-k-means",13,"Finding groups without labels: k-means",91
+"module-13-change-over-time",13,"Change over time",92
+"module-13-when-to-use-it-and-when-not",13,"When to use it, and when not",93
+"module-13-wrapping-up",13,"Wrapping up",94
+"module-14-welcome-back",14,"Welcome back",95
+"module-14-overfitting",14,"Overfitting",96
+"module-14-cross-validation",14,"Cross-validation",97
+"module-14-leakage",14,"Leakage",98
+"module-14-validating-across-space-and-time",14,"Validating across space and time",99
+"module-14-the-field-learning-loop",14,"The field-learning loop",100
+"module-14-wrapping-up",14,"Wrapping up",101
+"module-15-welcome-back",15,"Welcome back",102
+"module-15-the-confusion-matrix",15,"The confusion matrix",103
+"module-15-precision-recall-and-the-cutoff",15,"Precision, recall and the cutoff",104
+"module-15-scores-vs.-probabilities",15,"Scores vs. probabilities",105
+"module-15-every-cutoff-at-once-roc-curves-and-auc",15,"Every cutoff at once: ROC curves and AUC",106
+"module-15-which-number-should-you-report",15,"Which number should you report?",107
+"module-15-wrapping-up",15,"Wrapping up",108

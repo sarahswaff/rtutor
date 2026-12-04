@@ -2470,7 +2470,7 @@
       "checksum": "458cbd6e219cdd445d6477522bca7238"
     },
     "quiz_catalog.csv": {
-      "checksum": "03a25cb8bcdcc01d797891c1f42e0013"
+      "checksum": "d5b8b12c8950ea91ac900c581b86b544"
     },
     "R/dashboard_demo_data.R": {
       "checksum": "ae9447fa56439886fd73059f80e8f4fd"
@@ -2482,7 +2482,7 @@
       "checksum": "03994e92f12508d4f4688cc38f741ee1"
     },
     "topic_catalog.csv": {
-      "checksum": "05918f2d388aa420d7baef91d90227d4"
+      "checksum": "ee522cc7eb4e679f592ce5702580f10f"
     }
   },
   "users": null

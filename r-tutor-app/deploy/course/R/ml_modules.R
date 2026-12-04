@@ -2078,6 +2078,120 @@ ml_viz_kmeans <- function() {
     ml_theme()
 }
 
+
+# --- Module 13 "Try it together" steps (guided_steps_ui()) ------------------
+# Numbers differ from both the worked examples and the graded exercises.
+
+ML_GUIDED$distance <- list(
+  list(type = "number", answer = 6,
+       prompt = "Two pixels have embedding numbers (A, B) of **(1, 2)** and **(7, 10)**. What is the **difference in A**?",
+       hint = "7 - 1.",
+       success = "Right: 6. Squared, that's 36."),
+  list(type = "number", answer = 100,
+       prompt = "The difference in B is 10 - 2 = 8. What is the **sum of the squared differences** (6² + 8²)?",
+       hint = "36 + 64.",
+       success = "Right: 100."),
+  list(type = "number", answer = 10,
+       prompt = "What is the **distance** (the square root of that sum)?",
+       hint = "What number times itself is 100?",
+       success = "Right: √100 = 10."),
+  list(type = "code", answer = "^2",
+       template = "p <- c(1, 2)\nq <- c(7, 10)\nsqrt(sum((q - p)___))",
+       prompt = "R can do all of that in one line: subtract, square, add up, then take the square root. Fill in the blank to **square** the differences, and run it.",
+       hint = "In R, `^2` squares a number.",
+       success = "Right: 10, the same distance. With 64 numbers per pixel, `p` and `q` would just be longer, and the line wouldn't change."),
+  list(type = "choice", answer = "field", choices = c("Field" = "field", "Kudzu" = "kudzu", "Forest" = "forest"),
+       prompt = "A new pixel's 3 nearest neighbors are labeled **field, kudzu and field**. What's its label?",
+       hint = "Which label do most of the 3 neighbors have?",
+       success = "Right: 2 of 3 say field. It's a majority vote, the same idea as a random forest's trees voting.")
+)
+
+ML_GUIDED$pca <- list(
+  list(type = "number", answer = 20,
+       prompt = "PCA on four bands finds four new axes. The **spread** along them is **9, 6, 3 and 2**. What is the **total spread**?",
+       hint = "Add the four numbers.",
+       success = "Right: 20. PCA doesn't add or lose any spread; it only divides it up differently."),
+  list(type = "number", answer = 45, tol = 0.5,
+       prompt = "What **percent** of the total spread does PC1 keep (9 out of 20)?",
+       hint = "9 / 20, times 100.",
+       success = "Right: 45%."),
+  list(type = "number", answer = 75, tol = 0.5,
+       prompt = "A plot of PC1 against PC2 shows what **percent** of the spread?",
+       hint = "(9 + 6) / 20, times 100.",
+       success = "Right: 75%. The other 25% is in directions the plot can't show."),
+  list(type = "number", answer = 5.8,
+       prompt = "Each component is a **weighted sum** of the bands. In a two-band example, PC1 = **0.6 × band 1 + 0.8 × band 2**. Where does a pixel with band 1 = **3** and band 2 = **5** sit along PC1?",
+       hint = "0.6 × 3 + 0.8 × 5.",
+       success = "Right: 1.8 + 4 = 5.8. That's the pixel's position along the new axis."),
+  list(type = "choice", answer = "most", choices = c("Most of it" = "most", "About half" = "half", "Hardly any" = "none"),
+       prompt = "Two bands are nearly copies of each other, like the two in the plot above. About how much of their spread will PC1 keep?",
+       hint = "If two bands say nearly the same thing, how many directions do you need to describe them?",
+       success = "Right. When bands say nearly the same thing, one blended axis captures most of it. That's how PCA can shrink 64 correlated numbers down to a handful.")
+)
+
+ML_GUIDED$kmeans <- list(
+  list(type = "choice", answer = "c2", choices = c("The center at 2" = "c2", "The center at 7" = "c7"),
+       prompt = "Six pixels have one embedding number each: **2, 3, 7, 12, 13 and 17**. Run k-means with k = 2, with the centers starting at **2** and **7**.\n\nRound 1, assign: which center is the point **3** closest to?",
+       hint = "How far is 3 from 2? How far from 7?",
+       success = "Right: 3 is 1 away from 2, and 4 away from 7."),
+  list(type = "number", answer = 4,
+       prompt = "How many points join the center at **7**?",
+       hint = "Check 7, 12, 13 and 17: is each one closer to 7 or to 2?",
+       success = "Right: 7, 12, 13 and 17. The center at 2 gets just 2 and 3."),
+  list(type = "number", answer = 12.25,
+       prompt = "Round 1, move: each center moves to the **mean** of its points. Where does the center that started at 7 move to?",
+       hint = "(7 + 12 + 13 + 17) / 4.",
+       success = "Right: 49 / 4 = 12.25. The other center moves to (2 + 3) / 2 = 2.5."),
+  list(type = "choice", answer = "left", choices = c("The left group (center 2.5)" = "left", "The right group (center 12.25)" = "right"),
+       prompt = "Round 2, assign: point **7** is now 4.5 from the center at 2.5, and 5.25 from the center at 12.25. Which group does it join?",
+       hint = "Which distance is smaller?",
+       success = "Right: it switches groups. The centers move again, to 4 and 14, and then nothing changes, so k-means stops with {2, 3, 7} and {12, 13, 17}."),
+  list(type = "code", answer = "c(2, 7)",
+       template = "x <- c(2, 3, 7, 12, 13, 17)\nfit <- kmeans(x, centers = ___)\nfit$centers",
+       prompt = "R's `kmeans()` runs all the rounds for you. Fill in the two starting centers you used, and run it.",
+       hint = "Combine the two starting centers, 2 and 7, with `c()`, in that order.",
+       success = "R lands on the same two centers, 4 and 14. With real embeddings, `x` would have 64 columns, and the code would be the same.")
+)
+
+ML_GUIDED$change13 <- list(
+  list(type = "number", answer = 0.9,
+       prompt = "A pixel's embedding was **(3, 2)** in 2017 and **(3.9, 3.2)** in 2025. How much did A change?",
+       hint = "3.9 - 3.",
+       success = "Right: 0.9. B changed by 3.2 - 2 = 1.2."),
+  list(type = "number", answer = 2.25,
+       prompt = "What is the sum of the squared changes (0.9² + 1.2²)?",
+       hint = "0.81 + 1.44.",
+       success = "Right: 2.25."),
+  list(type = "number", answer = 1.5,
+       prompt = "How far did the pixel move?",
+       hint = "The square root of 2.25.",
+       success = "Right: √2.25 = 1.5."),
+  list(type = "choice", answer = "no", choices = c("Changed" = "yes", "Not changed" = "no"),
+       prompt = "Pixels that moved **more than 1.5** count as changed. Does this one?",
+       hint = "Is 1.5 more than 1.5?",
+       success = "Right: exactly 1.5 is not *more* than 1.5. A pixel right on the line is worth a second look, though."),
+  list(type = "code", answer = "y2017",
+       template = "y2017 <- c(3, 2)\ny2025 <- c(3.9, 3.2)\nsqrt(sum((y2025 - ___)^2))",
+       prompt = "Same thing in R. Fill in the blank and run it.",
+       hint = "Subtract the 2017 position from the 2025 position.",
+       success = "1.5 again. Run that line for every pixel, and you have a change map.")
+)
+
+ML_GUIDED$when13 <- list(
+  list(type = "choice", answer = "no", choices = c("Yes: find the number that tracks greenness" = "yes", "No: single embedding numbers have no simple meaning" = "no"),
+       prompt = "**Case:** a manager wants to know which of the 64 embedding numbers measures **leaf greenness**. Can the embedding answer that?",
+       hint = "Who chose what each of the 64 numbers means?",
+       success = "Right. The foundation model learned the numbers, and they only make sense together. To study greenness, use a measured band or a greenness index instead."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No: k-means prefers round, similar-sized groups" = "no"),
+       prompt = "**Second case:** a county's pixels form one long, curved band in the embedding, not round clumps. Is k-means a good way to split them into groups?",
+       hint = "k-means assigns each point to its nearest center. What happens along a long, curved band?",
+       success = "Right. k-means always makes k groups, whatever the shape, so it will chop the band into pieces."),
+  list(type = "choice", answer = "yes", choices = c("Yes: k-means (maybe after PCA) can suggest groups to look at" = "yes", "No: you need labels first" = "no"),
+       prompt = "**Third case:** a team has the 64 numbers for 5,000 stream sites and **no labels**. They want to group similar sites to plan where to sample. Good fit?",
+       hint = "Which method from this module needs no labels?",
+       success = "Right. With no labels yet, k-means is a reasonable first look, as long as someone then checks what each group really is.")
+)
+
 # ===========================================================================
 # Module 14: training and validation
 # ===========================================================================
@@ -2244,6 +2358,110 @@ ml_viz_splits <- function() {
     ml_theme()
 }
 
+
+# --- Module 14 "Try it together" steps (guided_steps_ui()) ------------------
+# Numbers differ from both the worked examples and the graded exercises.
+
+ML_GUIDED$complexity <- list(
+  list(type = "number", answer = 9,
+       prompt = "Three trees were fit to the same data, with depth **2, 5 and 12**. Their training errors are **8, 4 and 1**, and their test errors are **9, 6 and 10**. What is the **gap** (test - training) for the depth-12 tree?",
+       hint = "10 - 1.",
+       success = "Right: 9. The depth-2 tree's gap is only 1."),
+  list(type = "choice", answer = "d5", choices = c("Depth 2" = "d2", "Depth 5" = "d5", "Depth 12" = "d12"),
+       prompt = "Which tree would you choose?",
+       hint = "Choose by the error on new data.",
+       success = "Right: depth 5 has the lowest test error, 6."),
+  list(type = "choice", answer = "d2", choices = c("Depth 2" = "d2", "Depth 5" = "d5", "Depth 12" = "d12"),
+       prompt = "Which tree is **underfitting**?",
+       hint = "Underfitting means too simple: the error is high everywhere, even on the training data.",
+       success = "Right: depth 2 misses even on its own training data (error 8). It's too simple to capture the pattern. Depth 12 is the one overfitting."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No: the test data helped choose, so it's no longer new" = "no"),
+       prompt = "Someone tried **30** depths and kept the one with the best score on the **test** data. Is that best score still an honest estimate for new data?",
+       hint = "Did the test data play any part in choosing the model?",
+       success = "Right. The best of 30 tries is a little lucky. That's why choosing is done on validation data, and the test data is kept for one final score.")
+)
+
+ML_GUIDED$cv <- list(
+  list(type = "number", answer = 40,
+       prompt = "You have **200** rows and run **5-fold** cross-validation. How many rows are in each part?",
+       hint = "200 / 5.",
+       success = "Right: 40."),
+  list(type = "number", answer = 160,
+       prompt = "In each round, how many rows does the model **train** on?",
+       hint = "Everything except the one part being tested.",
+       success = "Right: 160 to train on, 40 to test on."),
+  list(type = "number", answer = 1,
+       prompt = "Across all 5 rounds, how many times is each row **tested**?",
+       hint = "Each part takes one turn as the test part.",
+       success = "Right: exactly once. Every row gets a turn as new data."),
+  list(type = "code", answer = "mean",
+       template = "folds <- c(0.82, 0.88, 0.79, 0.85, 0.86)\n___(folds)",
+       prompt = "The five rounds scored **0.82, 0.88, 0.79, 0.85 and 0.86** (accuracy). Fill in the blank with the R function that averages them, and run it.",
+       hint = "R's function for the average has the same name as the word in statistics.",
+       success = "Right: 0.84. A single split could have reported anything from 0.79 to 0.88.")
+)
+
+ML_GUIDED$leak <- list(
+  list(type = "choice", answer = "twins", choices = c("Near-twins: the same fish is on both sides" = "twins", "A column gives away the answer" = "column", "Data prepared using all rows" = "prep"),
+       prompt = "**Case 1:** each fish was measured 3 times, and the rows were split into training and test at random. Which kind of leakage is this?",
+       hint = "Where do one fish's three rows end up?",
+       success = "Right. The model can recognize a fish it has already seen, so the test is easier than real new fish."),
+  list(type = "choice", answer = "column", choices = c("Near-twins" = "twins", "A column gives away the answer" = "column", "Data prepared using all rows" = "prep"),
+       prompt = "**Case 2:** a kudzu model includes a column 'crew notes mention kudzu'.",
+       hint = "Would that column exist for a site nobody has visited yet?",
+       success = "Right. That column only exists because someone already found kudzu. A new site won't have it."),
+  list(type = "choice", answer = "prep", choices = c("Near-twins" = "twins", "A column gives away the answer" = "column", "Data prepared using all rows" = "prep"),
+       prompt = "**Case 3:** a flow model's inputs were rescaled using the mean of all 20 years. Then the data were split: early years for training, later years for testing.",
+       hint = "Which years did the mean use?",
+       success = "Right. The rescaling peeked at the test years. Work out the mean from the training years only."),
+  list(type = "choice", answer = "byfish", choices = c("Use a bigger test set" = "bigger", "Split by fish: all of one fish's rows go on the same side" = "byfish", "Measure each fish more times" = "more"),
+       prompt = "Back to case 1. How would you fix the split?",
+       hint = "The trouble is one fish ending up on both sides.",
+       success = "Right. Then every test fish is truly new. Holding out whole areas, coming up next, is the same idea for pixels.")
+)
+
+ML_GUIDED$space_time <- list(
+  list(type = "number", answer = 0.78,
+       prompt = "Two pixels sit at **(1, 1)** km and **(1.6, 1.5)** km. How far apart are they, in km? (2 decimals)",
+       hint = "√(0.6² + 0.5²) = √(0.36 + 0.25).",
+       success = "Right: √0.61 ≈ 0.78 km."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No: they're closer than 1 km, so they're near-twins" = "no"),
+       prompt = "One of them is in the test set and the other is in training. The rule is that no test pixel may be within 1 km of a training pixel. Is this test honest?",
+       hint = "Compare the distance with 1 km.",
+       success = "Right. At 0.78 km, the test pixel has a near-twin in training."),
+  list(type = "number", answer = 0.73,
+       prompt = "A block split's three folds scored **0.70, 0.76 and 0.73**. What's the mean?",
+       hint = "(0.70 + 0.76 + 0.73) / 3.",
+       success = "Right: 2.19 / 3 = 0.73."),
+  list(type = "number", answer = 0.18,
+       prompt = "A random split of the same data averaged **0.91**. How much higher does the random split look?",
+       hint = "0.91 - 0.73.",
+       success = "Right: 0.18. That's how much the near-twins were flattering the model."),
+  list(type = "choice", answer = "later", choices = c("0.90, from the random split" = "random", "0.78, from testing on later years" = "later"),
+       prompt = "Time works the same way. A kudzu model scores **0.90** on a random split of 2015-2024, and **0.78** when trained on 2015-2021 and tested on 2022-2024. Which number tells you how it will map **next year**?",
+       hint = "Next year, will the model have seen any data from the year it's mapping?",
+       success = "Right. Testing on later years matches how the model will be used.")
+)
+
+ML_GUIDED$loop <- list(
+  list(type = "number", answer = 0.12,
+       prompt = "A model scored six sites: **0.93, 0.38, 0.57, 0.12, 0.49 and 0.71**. How far is the score 0.38 from 0.5?",
+       hint = "0.5 - 0.38.",
+       success = "Right: 0.12."),
+  list(type = "choice", answer = "unsure", choices = c("0.93, 0.71 and 0.57" = "high", "0.49, 0.57 and 0.38" = "unsure", "0.12, 0.38 and 0.49" = "low"),
+       prompt = "The crew can check **3** sites. Which 3 will teach the model the most?",
+       hint = "Which scores are closest to 0.5, where the model is least sure?",
+       success = "Right: 0.49 (0.01 from 0.5), 0.57 (0.07) and 0.38 (0.12)."),
+  list(type = "choice", answer = "relabel", choices = c("Leave it out, since the model was wrong there" = "drop", "Record it as not kudzu, and refit with it" = "relabel"),
+       prompt = "Later, a visit to the 0.93 site finds **no kudzu**. What should happen to that site?",
+       hint = "Which labels teach a model the most: the ones it already gets right, or its mistakes?",
+       success = "Right. The model's mistakes are some of the most useful labels. That's the relabel and refit steps of the loop."),
+  list(type = "choice", answer = "again", choices = c("Done: the model is finished" = "done", "Predict again, and choose the next sites to check" = "again"),
+       prompt = "After refitting, what comes next?",
+       hint = "Is the loop a straight line or a circle?",
+       success = "Right: it's a loop. Each pass, the model gets a little better where it was weakest.")
+)
+
 # ===========================================================================
 # Module 15: evaluating a classifier
 # ===========================================================================
@@ -2370,6 +2588,125 @@ ML_SPECS$roc <- list(
   )),
   render = ml_roc_render,
   check = ml_roc_check
+)
+
+
+# --- Module 15 "Try it together" steps (guided_steps_ui()) ------------------
+# Numbers differ from both the worked examples and the graded exercises.
+
+ML_GUIDED$confusion <- list(
+  list(type = "number", answer = 16,
+       prompt = "A forest has **400** sites, and **20** of them have kudzu. A model flags **30** sites, and **16** of those really have kudzu. How many **true positives** (TP: kudzu, flagged) are there?",
+       hint = "How many flagged sites really have kudzu?",
+       success = "Right: 16."),
+  list(type = "number", answer = 14,
+       prompt = "How many **false positives** (FP: flagged, but no kudzu)?",
+       hint = "30 flagged, and 16 of them have kudzu.",
+       success = "Right: 30 - 16 = 14 false alarms."),
+  list(type = "number", answer = 4,
+       prompt = "How many **false negatives** (FN: kudzu, but missed)?",
+       hint = "20 kudzu sites in all, and 16 were caught.",
+       success = "Right: 20 - 16 = 4 misses."),
+  list(type = "number", answer = 366,
+       prompt = "How many **true negatives** (TN: no kudzu, not flagged)?",
+       hint = "Everything else: 400 - 16 - 14 - 4.",
+       success = "Right: 366. The four counts add up to all 400 sites."),
+  list(type = "number", answer = 0.955, tol = 0.002,
+       prompt = "What is the model's **accuracy**, (TP + TN) / 400? (3 decimals)",
+       hint = "(16 + 366) / 400.",
+       success = "Right: 382 / 400 = 0.955."),
+  list(type = "number", answer = 0.95, tol = 0.002,
+       prompt = "A lazy 'model' says **not kudzu** for every site. What's its accuracy?",
+       hint = "It's right on every site without kudzu: 380 of the 400.",
+       success = "Right: 0.950. That's almost the same as the real model's 0.955, and the lazy one never finds a single patch. Accuracy barely notices the 16 patches the real model caught.")
+)
+
+ML_GUIDED$cutoff <- list(
+  list(type = "number", answer = 3,
+       prompt = "Eight sites. The kudzu sites scored **0.95, 0.75, 0.65 and 0.3**. The sites without kudzu scored **0.8, 0.5, 0.25 and 0.1**. With a cutoff of **0.6**, how many true positives (TP) are there?",
+       hint = "Count the kudzu sites scoring 0.6 or more.",
+       success = "Right: 0.95, 0.75 and 0.65."),
+  list(type = "number", answer = 1,
+       prompt = "How many false positives (FP)?",
+       hint = "Count the sites without kudzu scoring 0.6 or more.",
+       success = "Right: just the 0.8 site."),
+  list(type = "number", answer = 0.75,
+       prompt = "What is the **precision**, TP / (TP + FP)?",
+       hint = "3 / (3 + 1).",
+       success = "Right: 0.75. Three of every four trips find kudzu."),
+  list(type = "number", answer = 0.75,
+       prompt = "What is the **recall**, TP / (TP + FN)?",
+       hint = "The one kudzu site missed is the one at 0.3, so FN = 1.",
+       success = "Right: 3 / 4 = 0.75. Three of the four kudzu sites are caught."),
+  list(type = "number", answer = 0.57,
+       prompt = "Lower the cutoff to **0.2**. Now all 4 kudzu sites are flagged, and so are the 0.8, 0.5 and 0.25 sites. What is the precision now? (2 decimals)",
+       hint = "4 / (4 + 3).",
+       success = "Right: 4 / 7 ≈ 0.57. Recall went up to 1, and precision went down."),
+  list(type = "choice", answer = "trade", choices = c("Raises both precision and recall" = "both", "Raises recall and lowers precision" = "trade", "Changes the model" = "model"),
+       prompt = "So lowering the cutoff...",
+       hint = "Compare the two cutoffs: recall went from 0.75 to 1, and precision from 0.75 to 0.57.",
+       success = "Right. The model didn't change; only the cutoff moved. Every cutoff is a trade between misses and false alarms.")
+)
+
+ML_GUIDED$calibration <- list(
+  list(type = "number", answer = 0.3,
+       prompt = "Of **60** pixels the model scored about **0.3**, **18** really have kudzu. What share is that?",
+       hint = "18 / 60.",
+       success = "Right: 0.3."),
+  list(type = "choice", answer = "yes", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "Is the model calibrated around a score of 0.3?",
+       hint = "Does a score of 0.3 match how often kudzu really turned up?",
+       success = "Right: a score of 0.3 really does mean kudzu about 30% of the time."),
+  list(type = "number", answer = 0.6,
+       prompt = "Of **80** pixels scored about **0.9**, **48** really have kudzu. What share is that?",
+       hint = "48 / 80.",
+       success = "Right: 0.6."),
+  list(type = "choice", answer = "over", choices = c("Calibrated" = "cal", "Too confident: 0.9 really means about 60%" = "over", "Not confident enough" = "under"),
+       prompt = "So around a score of 0.9, the model is...",
+       hint = "Compare the score, 0.9, with the share that really had kudzu.",
+       success = "Right. Its high scores are too high. Adding up those scores to estimate infested area would overestimate it."),
+  list(type = "choice", answer = "yes", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "Can its scores still be used to **rank** pixels, from most to least likely kudzu?",
+       hint = "Which pixels had kudzu more often: the ones scored 0.9, or the ones scored 0.3?",
+       success = "Right: 0.9 pixels still had kudzu more often (60%) than 0.3 pixels (30%). The ranking holds; only the exact numbers are off.")
+)
+
+ML_GUIDED$roc15 <- list(
+  list(type = "number", answer = 0.75,
+       prompt = "Back to the eight sites (kudzu scored **0.95, 0.75, 0.65, 0.3**; no kudzu scored **0.8, 0.5, 0.25, 0.1**). At a cutoff of **0.6**, TP = 3. What is the **true positive rate**, TP / 4?",
+       hint = "3 / 4.",
+       success = "Right: 0.75."),
+  list(type = "number", answer = 0.25,
+       prompt = "FP = 1. What is the **false positive rate**, FP / 4?",
+       hint = "1 / 4.",
+       success = "Right: 0.25. So this cutoff's point on the ROC curve is (0.25, 0.75): 0.25 across, 0.75 up."),
+  list(type = "number", answer = 16,
+       prompt = "AUC is the chance that a random kudzu site outscores a random site without kudzu. With 4 of each, how many **pairs** (one kudzu site, one without) are there?",
+       hint = "4 × 4.",
+       success = "Right: 16 pairs."),
+  list(type = "number", answer = 12,
+       prompt = "In how many of those 16 pairs does the **kudzu** site have the higher score?",
+       hint = "One kudzu site at a time: 0.95 beats all 4; 0.75 beats 3 (all but 0.8). Now do 0.65 and 0.3.",
+       success = "Right: 4 + 3 + 3 + 2 = 12."),
+  list(type = "number", answer = 0.75,
+       prompt = "What is the AUC (pairs the kudzu site wins / all pairs)?",
+       hint = "12 / 16.",
+       success = "Right: 0.75. A random kudzu site outscores a random site without kudzu three times out of four.")
+)
+
+ML_GUIDED$report <- list(
+  list(type = "choice", answer = "yes", choices = c("Yes" = "yes", "No" = "no"),
+       prompt = "**Case:** a model sorts ponds into fish / no fish. About half the ponds have fish, and both mistakes cost about the same. Is accuracy a fair summary?",
+       hint = "Accuracy misleads when one class is rare, or when one mistake costs much more. Is either true here?",
+       success = "Right. With balanced classes and equal costs, accuracy is fine."),
+  list(type = "choice", answer = "spatial", choices = c("0.95, from a random split of neighboring pixels" = "random", "0.90, from leaving one infestation out" = "spatial"),
+       prompt = "**Second case:** model A has recall 0.95 on a random split of neighboring pixels. Model B has recall 0.90 when tested by leaving one infestation out. Which recall do you trust more?",
+       hint = "Which test is closer to how the model will be used, on a patch it has never seen?",
+       success = "Right. A score is only as honest as the split behind it (Module 14)."),
+  list(type = "choice", answer = "pr", choices = c("Nothing: accuracy says it all" = "nothing", "Precision and recall, since accuracy hides how the rare class does" = "pr"),
+       prompt = "**Third case:** a manager asks for 'the accuracy' of a kudzu model. Kudzu covers 3% of the sites. What should you add?",
+       hint = "What accuracy would a model get by saying 'not kudzu' everywhere?",
+       success = "Right. A model that never finds kudzu would already score 97%, so accuracy alone can't show whether this one does.")
 )
 
 # Wrap every exercise plot's title and subtitle to its plot width.

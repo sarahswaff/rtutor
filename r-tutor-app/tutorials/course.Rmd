@@ -7911,8 +7911,8 @@ ml_module_chat(12, "f")
 # --- Module 13: tutor chats -----------------------------------------------
 wire_tutor_chat("module13_neighbors", "tutor_chat_m13_1", "tutor_accordion_m13_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module13_change_detection", "tutor_chat_m13_2", "tutor_accordion_m13_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(13, letters[1:6], "Data as points in space",
-  "embeddings (what the 64 numbers per pixel are, from a geospatial foundation model); distance between points; nearest-neighbor classification; PCA; partial least squares; k-means clustering and comparing clusters with labels; year-to-year change detection as distance moved; when these methods fit the data and their limitations",
+ml_wire_module_chats(13, letters[1:7], "Data as points in space",
+  "embeddings (what the 64 numbers per pixel are, from a geospatial foundation model); distance between points, by hand and in R; nearest-neighbor classification; PCA (principal component analysis), each component as a weighted sum, and the share of spread a component keeps; partial least squares; k-means clustering run by hand round by round, kmeans() in R, getting stuck, and comparing clusters with labels; year-to-year change detection as distance moved; when these methods fit the data and their limitations",
   input, output, session)
 ```
 
@@ -7948,11 +7948,58 @@ quiz_question_server(input, output, session, "m13_limit_quiz", module_number = 1
 
 sketch_exercise_server(input, output, session, "ml_neighbors", "module13_neighbors", "tutor_accordion_m13_1", ML_SPECS$neighbors)
 sketch_exercise_server(input, output, session, "ml_change", "module13_change_detection", "tutor_accordion_m13_2", ML_SPECS$change)
+
+quiz_question_server(input, output, session, "m13_spread_quiz", module_number = 13, list(
+  correct = list(correct = TRUE, message = "Right. The plot is a view from one angle. Points that overlap on it may still be far apart in the directions it can't show."),
+  wrong_all = list(correct = FALSE, message = "PCA only shows the spread along the axes you plot. Here that's 30%; the other 70% is hidden."),
+  wrong_pixels = list(correct = FALSE, message = "The 30% is a share of the spread, not of the pixels. Every pixel is on the plot."),
+  wrong_failed = list(correct = FALSE, message = "It's still the best 2-D view there is. With 64 numbers that each add a little, a low share is common. It just means you shouldn't read too much into overlaps.")
+))
+guided_steps_server(input, output, session, "m13_distance_steps", ML_GUIDED$distance)
+guided_steps_server(input, output, session, "m13_pca_steps", ML_GUIDED$pca)
+guided_steps_server(input, output, session, "m13_kmeans_steps", ML_GUIDED$kmeans)
+guided_steps_server(input, output, session, "m13_change_steps", ML_GUIDED$change13)
+guided_steps_server(input, output, session, "m13_when_steps", ML_GUIDED$when13)
+```
+
+## Module 13: Welcome back
+
+::: {.lesson-goal}
+**By the end of this module:** I can treat each pixel as a point, measure how far apart two points are, and use distance to label pixels, find groups and spot change, and say what distance can't tell you.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- Each kudzu pixel is described by **64 numbers**, an *embedding* from a geospatial foundation model. ([Welcome back](#module-8-welcome-back))
+- **Supervised** learning has the answers (labels) attached to each example; **unsupervised** learning has no labels and looks for structure on its own. ([Three kinds of machine learning](#module-8-three-kinds-of-machine-learning))
+- When many predictors say nearly the same thing, they're **correlated**. ([Many predictors: lasso and ridge](#module-8-many-predictors-lasso-and-ridge))
+- A **weighted sum** multiplies each input by its weight and adds the results. ([From one neuron to a network](#module-10-from-one-neuron-to-a-network))
+- A random forest labels a pixel by **majority vote** of its trees. ([Random forests](#module-9-random-forests))
+- A step-by-step search can **get stuck** at a worse answer, depending on where it starts. ([Getting stuck: the climbing car](#module-10-getting-stuck-the-climbing-car))
+:::
+
+Since Module 8, every kudzu pixel has come with 64 numbers. This module is about what those numbers are, and what you can do with them when you think of each pixel as a **point in space**: a point whose position is set by its 64 numbers.
+
+The one tool that runs through the whole module is **distance**: how far apart two points are. You'll use it to label a new pixel from its nearest neighbors, to find groups of similar pixels with no labels at all (**k-means**), and to spot places that changed between two years. Along the way, **PCA** (short for *principal component analysis*) gives you a way to see 64 dimensions on a flat plot.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(13, "g")
 ```
 
 ## Module 13: Embeddings: what the 64 numbers are
 
-Since Module 8, kudzu pixels have been described by 64 numbers. Here's where they come from. A **geospatial foundation model** (AlphaEarth) was trained on years of satellite imagery from all over the world. For each 10 m pixel, it compresses a whole year of observations -- color, texture, how it changes through the seasons -- into **64 numbers**. That list is the pixel's **embedding**.
+::: {.lesson-goal}
+**Goal:** I can measure the distance between two pixels' embeddings, and label a new pixel from its nearest neighbors.
+:::
+
+Here's where the 64 numbers come from, and the one calculation the rest of this module is built on.
+
+### How it works
+
+A **geospatial foundation model** (AlphaEarth) was trained on years of satellite imagery from all over the world. For each 10 m pixel, it compresses a whole year of observations (color, texture, how it changes through the seasons) into **64 numbers**. That list is the pixel's **embedding**.
 
 No single number has a simple meaning. What matters is that **places that look alike get similar numbers**. So you can treat each pixel as a point in a 64-dimensional space, where nearby points are similar places.
 
@@ -7962,8 +8009,12 @@ distance = √( (A₁ - A₂)² + (B₁ - B₂)² )
 
 For example, from (1, 1) to (4, 5): √(3² + 4²) = √25 = 5. With 64 numbers, it's the same formula with 64 squared differences.
 
+The simplest classifier built on distance is **nearest neighbors**: label a new pixel with the label most of its closest labeled pixels have.
+
+### Watch it done
+
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+**Task:** find two distances, then label a pixel by its neighbors.
 
 From (1.5, 2) to (3.1, 0.8):
 
@@ -7976,9 +8027,15 @@ From (2, 2) to (2.5, 3): 0.25 + 1 = 1.25, and √1.25 = 1.118, so **1.12**.
 **Voting.** If a new point's 3 nearest neighbors are labeled forest, field and forest, it's labeled **forest**. When two points look about equally close on the plot, compute both distances.
 :::
 
-### Practice: nearest neighbors
+### Try it together
 
-The simplest classifier: label a new pixel with the label most of its **nearest neighbors** have. Here's a 2-number version. Compute four distances, click the new pixel's 3 nearest neighbors, then choose its label.
+```{r, echo=FALSE}
+guided_steps_ui("m13_distance_steps", ML_GUIDED$distance)
+```
+
+### Your turn: nearest neighbors
+
+Here's a 2-number version. Compute four distances, click the new pixel's 3 nearest neighbors, then choose its label.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_neighbors", ML_SPECS$neighbors)
@@ -7992,15 +8049,44 @@ tutor_panel_ui("tutor_accordion_m13_1", "tutor_chat_m13_1")
 ml_module_chat(13, "a")
 ```
 
-## Module 13: Seeing 64 dimensions: PCA
+## Module 13: Seeing 64 dimensions: principal components
 
-Nobody can picture 64 dimensions. **PCA** (principal component analysis) finds new axes that capture as much of the spread as possible: the first component (PC1) is the direction where points differ most, PC2 the next most, and so on. Plotting PC1 against PC2 gives a 2-D view of 64-D data.
+::: {.lesson-goal}
+**Goal:** I can explain what principal component analysis does, work out how much of the spread a plot of its first two components shows, and find a pixel's position along a component.
+:::
+
+Nobody can picture 64 dimensions. PCA finds a few new directions that show most of what makes the points different, so you can look at them on a flat plot.
+
+### How it works
+
+- **PCA** (principal component analysis) finds new axes that capture as much of the **spread** as possible. The first component (**PC1**) is the direction where points differ most, **PC2** the next most, and so on.
+- Each component is a **weighted sum** of the original numbers, so it blends them.
+- The components divide up the total spread. Each one's share says how much of the picture it keeps.
+- Plotting PC1 against PC2 gives a 2-D view of 64-D data, showing the share of the spread those two keep.
+- PCA doesn't use labels. A close cousin, **partial least squares**, picks directions that capture the spread *and* help predict an outcome.
 
 ```{r, echo=FALSE, fig.width=6.5, fig.height=5}
 ml_show(ml_viz_pca(), 6.5)
 ```
 
-PCA doesn't use labels. A close cousin, **partial least squares**, picks directions that capture the spread *and* help predict an outcome.
+### Watch it done
+
+::: {.worked-example}
+**Task:** PCA on three bands finds three components, with spread **6, 3 and 1**. How much does a PC1-vs-PC2 plot show? And where does one pixel land?
+
+1. **Total spread:** 6 + 3 + 1 = 10.
+2. **PC1's share:** 6 / 10 = 60%.
+3. **PC1 and PC2 together:** (6 + 3) / 10 = 90%. A plot of PC1 against PC2 shows 90% of the spread; only 10% is hidden.
+4. **A pixel's position.** In a two-band example where PC1 = 0.8 × band 1 + 0.6 × band 2, a pixel with band 1 = 2 and band 2 = 1 sits at 0.8 × 2 + 0.6 × 1 = **2.2** along PC1.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m13_pca_steps", ML_GUIDED$pca)
+```
+
+### Your turn: read the components
 
 ```{r, echo=FALSE}
 quiz_question_ui("m13_pca_quiz", "In the plot above, what is PC1?", c(
@@ -8012,16 +8098,33 @@ quiz_question_ui("m13_pca_quiz", "In the plot above, what is PC1?", c(
 ```
 
 ```{r, echo=FALSE}
+quiz_question_ui("m13_spread_quiz", "You run PCA on the 64 embedding numbers. PC1 and PC2 together keep 30% of the spread. What does a plot of PC1 against PC2 show?", c(
+  "All 64 numbers, squeezed into 2" = "wrong_all",
+  "The 30% of pixels that matter most" = "wrong_pixels",
+  "Only part of the picture: 70% of the spread is in directions the plot can't show" = "correct",
+  "Nothing useful, so PCA failed" = "wrong_failed"
+))
+```
+
+```{r, echo=FALSE}
 ml_module_chat(13, "b")
 ```
 
 ## Module 13: Finding groups without labels: k-means
 
-**k-means** is unsupervised: it groups points without any labels. You choose how many groups, k. Then:
+::: {.lesson-goal}
+**Goal:** I can run k-means by hand, one round at a time, and explain why it can give different groups from different starting points.
+:::
 
-1. Drop k center points at random.
-2. Assign every point to its nearest center.
-3. Move each center to the middle of its points.
+Distance can also find groups when there are no labels at all. That makes k-means **unsupervised**.
+
+### How it works
+
+You choose how many groups you want, **k**. Then:
+
+1. Drop k center points to start.
+2. **Assign:** every point joins its nearest center.
+3. **Move:** each center moves to the mean (middle) of its points.
 4. Repeat 2 and 3 until nothing changes.
 
 Like the car in Module 10, it can stop at a worse answer depending on where it starts:
@@ -8031,6 +8134,28 @@ ml_show(ml_viz_kmeans())
 ```
 
 A common check: run k-means on the embeddings (often after PCA), then compare the clusters with the kudzu labels.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** six pixels have one embedding number each: **1, 2, 4, 9, 10 and 14**. Run k-means with k = 2, with the centers starting at **1** and **4**.
+
+| round | assign (nearest center) | move (mean of each group) |
+|---|---|---|
+| 1 | centers 1 and 4: {1, 2} and {4, 9, 10, 14} | (1 + 2) / 2 = 1.5 and (4 + 9 + 10 + 14) / 4 = 9.25 |
+| 2 | 4 is 2.5 from 1.5 but 5.25 from 9.25, so it switches: {1, 2, 4} and {9, 10, 14} | 7 / 3 = 2.33 and 33 / 3 = 11 |
+| 3 | nothing switches | done |
+
+Notice round 1: every point on the right was nearer to the center at 4 than to the one at 1, so that center got four points, including 4 itself. Once the centers moved, 4 was closer to the left group, and switched.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m13_kmeans_steps", ML_GUIDED$kmeans)
+```
+
+### Your turn: what does a cluster mean?
 
 ```{r, echo=FALSE}
 quiz_question_ui("m13_kmeans_quiz", "You run k-means with k = 3 on kudzu-area pixels. One cluster overlaps most of the labeled kudzu. What can you conclude?", c(
@@ -8047,18 +8172,35 @@ ml_module_chat(13, "c")
 
 ## Module 13: Change over time
 
-Embeddings exist for every year. If a place changes -- kudzu moves in, a forest is cut -- its embedding moves. So "did this place change between 2017 and 2025?" becomes "how far did its point move?"
+::: {.lesson-goal}
+**Goal:** I can measure how far a pixel's embedding moved between two years, and decide which pixels changed.
+:::
+
+Embeddings exist for every year. If a place changes (kudzu moves in, a forest is cut), its embedding moves too.
+
+### How it works
+
+- "Did this place change between 2017 and 2025?" becomes "**how far did its point move?**"
+- Use the same distance formula, between a pixel's 2017 position and its 2025 position.
+- Choose a **cutoff**: pixels that moved more than it count as changed.
+- A big move says the place **looks different**. It doesn't say why.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-Use the same distance formula, between a pixel's 2017 and 2025 positions.
+**Task:** which of two pixels changed, with a cutoff of 1.5?
 
 - A pixel went from (2.0, 1.0) to (2.6, 1.8): 0.6² + 0.8² = 0.36 + 0.64 = 1, √1 = **1.00**. Not more than 1.5, so **not changed**.
 - A pixel went from (1.0, 1.0) to (2.2, 2.6): 1.2² + 1.6² = 1.44 + 2.56 = 4, √4 = **2.00**. More than 1.5, so **changed**.
 :::
 
-### Practice: map what changed
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m13_change_steps", ML_GUIDED$change13)
+```
+
+### Your turn: map what changed
 
 Six pixels in a national forest. Compute how far each one's embedding moved from 2017 to 2025, then mark on the map every pixel that moved **more than 1.5**.
 
@@ -8076,6 +8218,14 @@ ml_module_chat(13, "d")
 
 ## Module 13: When to use it, and when not
 
+::: {.lesson-goal}
+**Goal:** I can decide whether distance-based methods fit a problem, and name their main limitations.
+:::
+
+Distances, PCA and k-means are quick to run on embeddings, and easy to read too much into.
+
+### How it works
+
 **Good data for these methods:**
 
 - Many numbers per item that are **correlated** or hard to interpret one at a time, like embeddings. PCA condenses them; distances compare them.
@@ -8088,6 +8238,25 @@ ml_module_chat(13, "d")
 - Individual embedding numbers **can't be interpreted** on their own.
 - k-means needs **k chosen** in advance, prefers round, similar-sized groups, and can get **stuck**.
 - A big change in the numbers says **something** changed, not what.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a hurricane crossed a national forest in 2022. The team has embeddings for 2021 and 2023, and wants to know where to send crews to clear downed trees first.
+
+1. **Is it a similarity or change question?** Yes: how far did each pixel move between the two years?
+2. **Does the embedding capture what matters?** Likely: downed trees change how a place looks through the seasons. Checking a few known damaged sites first would confirm it.
+3. **Does the answer need to say why?** The distance can't, and a timber harvest or a new clearing would move a pixel too. So crews confirm each site.
+4. **Decision:** change detection fits, as a way to choose **where to look first**.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m13_when_steps", ML_GUIDED$when13)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m13_data_quiz", "Which of these is the best use of pixel embeddings and distances?", c(
@@ -8113,6 +8282,20 @@ ml_module_chat(13, "e")
 
 ## Module 13: Wrapping up
 
+::: {.lesson-goal}
+**Module goal:** I can treat each pixel as a point, measure how far apart two points are, and use distance to label pixels, find groups and spot change, and say what distance can't tell you.
+
+**Check yourself.** Can you:
+
+- measure the distance between two pixels' embeddings, and label a new pixel from its nearest neighbors?
+- explain what principal component analysis does, work out how much of the spread a plot of its first two components shows, and find a pixel's position along a component?
+- run k-means by hand, one round at a time, and explain why it can give different groups from different starting points?
+- measure how far a pixel's embedding moved between two years, and decide which pixels changed?
+- decide whether distance-based methods fit a problem, and name their main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
+
 **If you remember only a few things from this module:**
 
 - An embedding turns each place into a point; similar places sit close together.
@@ -8128,8 +8311,8 @@ ml_module_chat(13, "f")
 # --- Module 14: tutor chats -----------------------------------------------
 wire_tutor_chat("module14_overfit_curve", "tutor_chat_m14_1", "tutor_accordion_m14_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module14_spatial_blocks", "tutor_chat_m14_2", "tutor_accordion_m14_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(14, letters[1:6], "Training and validation",
-  "overfitting and underfitting; the bias-variance trade-off; training, validation and test sets; k-fold cross-validation; leakage (for example a random split giving AUC 1.0); spatial validation, block splits and leave-one-infestation-out; temporal validation; the field-learning loop (predict, inspect, relabel, refit); active learning",
+ml_wire_module_chats(14, letters[1:7], "Training and validation",
+  "overfitting and underfitting; the bias-variance trade-off; training, validation and test sets; k-fold cross-validation; leakage (near-twins, a column that gives the answer away, preparing data with all rows; for example a random split giving a perfect score); spatial validation, block splits and leave-one-infestation-out; temporal validation; the field-learning loop (predict, inspect, relabel, refit); active learning",
   input, output, session)
 ```
 
@@ -8146,7 +8329,7 @@ quiz_question_server(input, output, session, "m14_leakage_quiz", module_number =
   correct = list(correct = TRUE, message = "Right. A perfect score on real-world data is a red flag. Most likely the test pixels have near-twins in the training data, or a column quietly gives away the answer."),
   wrong_great = list(correct = FALSE, message = "Real kudzu mapping is messy; a perfect score almost always means the test isn't really new data."),
   wrong_more = list(correct = FALSE, message = "Training longer can't explain a perfect TEST score -- the test itself is the suspect."),
-  wrong_auc = list(correct = FALSE, message = "AUC isn't the problem: any measure would look perfect if the test data aren't really new.")
+  wrong_auc = list(correct = FALSE, message = "The measure isn't the problem: any measure would look perfect if the test data aren't really new.")
 ))
 
 quiz_question_server(input, output, session, "m14_temporal_quiz", module_number = 14, list(
@@ -8165,28 +8348,80 @@ quiz_question_server(input, output, session, "m14_active_quiz", module_number = 
 
 sketch_exercise_server(input, output, session, "ml_overfit", "module14_overfit_curve", "tutor_accordion_m14_1", ML_SPECS$overfit)
 sketch_exercise_server(input, output, session, "ml_blocks", "module14_spatial_blocks", "tutor_accordion_m14_2", ML_SPECS$blocks)
+guided_steps_server(input, output, session, "m14_complexity_steps", ML_GUIDED$complexity)
+guided_steps_server(input, output, session, "m14_cv_steps", ML_GUIDED$cv)
+guided_steps_server(input, output, session, "m14_leak_steps", ML_GUIDED$leak)
+guided_steps_server(input, output, session, "m14_space_time_steps", ML_GUIDED$space_time)
+guided_steps_server(input, output, session, "m14_loop_steps", ML_GUIDED$loop)
+```
+
+## Module 14: Welcome back
+
+::: {.lesson-goal}
+**By the end of this module:** I can tell when a model is overfitting, test a model honestly with cross-validation and with splits by place and by year, spot leakage, and choose which field sites will teach a model the most.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- A model only knows the kind of data it learned from, so it has to be checked on **new** data. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+- **Training error** keeps falling as a network trains, while **validation error** on held-back data turns back up once it starts memorizing. ([Training curves](#module-10-training-curves))
+- A penalty that's too weak lets a model **overfit**; too strong and it **underfits**. ([Many predictors: lasso and ridge](#module-8-many-predictors-lasso-and-ridge))
+- **Out-of-bag error** grades a forest only on rows each tree never saw. ([Random forests](#module-9-random-forests))
+- The **distance** between two points is the square root of the sum of squared differences. ([Embeddings: what the 64 numbers are](#module-13-embeddings-what-the-64-numbers-are))
+- Logistic regression gives each pixel a **probability** of kudzu between 0 and 1. ([Yes-or-no outcomes: logistic regression](#module-8-yes-or-no-outcomes-logistic-regression))
+:::
+
+Every model in Modules 8-13 gives you a score for how well it did. This module is about whether to **believe** that score. A model that looks great on the data it learned from can fail on the next watershed, or the next year.
+
+You'll see how overfitting shows up as a gap between training and test error, how **cross-validation** gives a steadier score, how **leakage** makes a test too easy, and how to test a model the way it will really be used: on new places and later years. Then you'll see how a field crew and a model can keep improving each other.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(14, "g")
 ```
 
 ## Module 14: Overfitting
 
-Every model in Modules 8-13 can be made more complex: more predictors, deeper trees, more layers. More complexity always fits the training data better. But past some point, the model starts fitting the training data's **noise**, and does worse on new data. That's **overfitting**. Too simple is **underfitting**. Finding the balance is the *bias-variance trade-off*.
+::: {.lesson-goal}
+**Goal:** I can spot overfitting by comparing training and test error, and pick the model that will do best on new data.
+:::
+
+Every model in Modules 8-13 can be made more complex: more predictors, deeper trees, more layers. More complexity always fits the training data better. That doesn't mean it does better on new data.
+
+### How it works
+
+- Past some point, a more complex model starts fitting the training data's **noise**, and does worse on new data. That's **overfitting**.
+- Too simple is **underfitting**: it misses the pattern, even in the training data.
+- Finding the balance is the **bias-variance trade-off**.
+- So data are usually split three ways:
+  - **Training** data: the model learns from it.
+  - **Validation** data: used to choose settings, like complexity or the lasso penalty.
+  - **Test** data: kept aside until the very end, for one honest score.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-Two models from a different problem:
+**Task:** two models from a different problem. Which would you choose?
 
 | model | training error | test error | gap = test - training |
 |---|---|---|---|
 | simpler | 5 | 6 | 1 |
 | more complex | 2 | 7 | 5 |
 
-The complex model looks better on the training data, but it's worse on new data, and its gap is much bigger. The model to choose is the one with the **lowest test error**, not the lowest training error.
+The complex model looks better on the training data, but it's worse on new data, and its gap is much bigger. The model to choose is the one with the **lowest test error**, not the lowest training error: the simpler one.
 
-**For your sketch:** think about whether error on new data can keep falling forever as the model gets more complex, the way training error does.
+**For your sketch below:** think about whether error on new data can keep falling forever as the model gets more complex, the way training error does.
 :::
 
-### Practice: predict the test curve
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m14_complexity_steps", ML_GUIDED$complexity)
+```
+
+### Your turn: predict the test curve
 
 The plot shows a model's training error as it gets more complex. First **predict**: sketch what you think its error on **new** data looks like, and lock it in. Then compare with the real test error.
 
@@ -8198,23 +8433,47 @@ sketch_exercise_ui("ml_overfit", ML_SPECS$overfit)
 tutor_panel_ui("tutor_accordion_m14_1", "tutor_chat_m14_1")
 ```
 
-That's why data are usually split three ways:
-
-- **Training** data: the model learns from it.
-- **Validation** data: used to choose settings, like complexity or the lasso penalty.
-- **Test** data: kept aside until the very end, for one honest score.
-
 ```{r, echo=FALSE}
 ml_module_chat(14, "a")
 ```
 
 ## Module 14: Cross-validation
 
-One train-test split can be lucky or unlucky. **k-fold cross-validation** splits the data into k parts and takes turns:
+::: {.lesson-goal}
+**Goal:** I can explain how k-fold cross-validation works, and average its fold scores into one estimate.
+:::
+
+One train-test split can be lucky or unlucky. Cross-validation tests on every part of the data in turn.
+
+### How it works
+
+**k-fold cross-validation** splits the data into k parts (folds) and takes turns:
+
+- Each round, one part is the test set and the model trains on the rest.
+- After k rounds, every row has been tested exactly once.
+- Report the **average** of the k scores.
 
 ```{r, echo=FALSE, fig.width=7, fig.height=3.6}
 ml_show(ml_viz_cv(), 7)
 ```
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** 4-fold cross-validation of a flow model gave RMSE scores of **3.1, 2.7, 3.4 and 2.8**. What do you report?
+
+1. **Average:** (3.1 + 2.7 + 3.4 + 2.8) / 4 = 12.0 / 4 = **3.0**.
+2. **Why not one split?** A single split might have landed on the 2.7 fold (lucky) or the 3.4 fold (unlucky). The average uses all four.
+3. **Report:** RMSE about 3.0 from 4-fold cross-validation.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m14_cv_steps", ML_GUIDED$cv)
+```
+
+### Your turn: why average?
 
 ```{r, echo=FALSE}
 quiz_question_ui("m14_cv_quiz", "Why report the average score across 5 folds instead of a single train-test split?", c(
@@ -8231,18 +8490,46 @@ ml_module_chat(14, "b")
 
 ## Module 14: Leakage
 
-**Leakage** is when information from the test data sneaks into training, so the score looks better than the model really is. Common causes:
+::: {.lesson-goal}
+**Goal:** I can recognize the three common kinds of leakage, and say how to fix each one.
+:::
 
-- Test rows with **near-twins** in the training data (neighboring pixels, the same site, the same day).
+**Leakage** is when information from the test data sneaks into training, so the score looks better than the model really is.
+
+### How it works
+
+Three common causes:
+
+- Test rows with **near-twins** in the training data (neighboring pixels, the same site, the same fish, the same day).
 - A column that **gives away the answer** (for example, "treated for kudzu: yes").
-- Preparing the data (like scaling) using **all** rows, test rows included.
+- Preparing the data (like rescaling) using **all** rows, test rows included.
+
+The warning sign: a score that's **too good** for messy real-world data.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a kudzu model scores **99% accuracy** on a random test split. Its columns are the 64 embedding numbers, the county, and "herbicide sprayed this year".
+
+1. **Is 99% believable** for messy field data? Not really. Look for leakage.
+2. **Does any column give the answer away?** Yes: crews only spray where kudzu was already found. A new site won't have that column filled in.
+3. **Fix:** drop the column and test again. The score falls to 82%. That's the honest number.
+:::
+
+### Try it together
 
 ```{r, echo=FALSE}
-quiz_question_ui("m14_leakage_quiz", "Your kudzu model scores a perfect AUC of 1.0 on a random 20% test split. What should you suspect first?", c(
+guided_steps_ui("m14_leak_steps", ML_GUIDED$leak)
+```
+
+### Your turn: a perfect score
+
+```{r, echo=FALSE}
+quiz_question_ui("m14_leakage_quiz", "Your kudzu model scores a perfect 100% accuracy on a random 20% test split. What should you suspect first?", c(
   "Leakage: test pixels have near-twins in training, or a column gives the answer away" = "correct",
   "Nothing -- the model is excellent" = "wrong_great",
   "It needs more training to be sure" = "wrong_more",
-  "AUC is the wrong measure" = "wrong_auc"
+  "Accuracy is the wrong measure" = "wrong_auc"
 ))
 ```
 
@@ -8252,21 +8539,37 @@ ml_module_chat(14, "c")
 
 ## Module 14: Validating across space and time
 
-Pixels a few meters apart look almost the same. With a **random** split, every test pixel has a near-twin in the training data, which is a kind of leakage. A **spatial** split holds out whole areas instead -- for example, *leave one infestation out*: train on every kudzu patch but one, test on that one, and repeat.
+::: {.lesson-goal}
+**Goal:** I can build a test set that holds out whole areas or later years, and explain why its score is more honest than a random split's.
+:::
+
+Pixels a few meters apart look almost the same. With a **random** split, every test pixel has a near-twin in the training data, which is a kind of leakage.
+
+### How it works
+
+- A **spatial** split holds out whole areas instead. For example, *leave one infestation out*: train on every kudzu patch but one, test on that one, and repeat.
+- A **temporal** split does the same with time: a model that will predict future years is tested on **later years than it trained on**.
+- Both usually score **lower** than a random split. The lower score is the honest one.
 
 ```{r, echo=FALSE, fig.width=8, fig.height=3.8}
 ml_show(ml_viz_splits())
 ```
 
-::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+### Watch it done
 
-**Picking test pixels.** A test pixel is only honest if no training pixel is close to it. Moving one pixel of a tight group into the test set doesn't work, because its neighbors are still in training. Look at where the groups are before you click.
+::: {.worked-example}
+**Picking test pixels.** A test pixel is only honest if no training pixel is close to it. Moving one pixel of a tight group into the test set doesn't work, because its neighbors are still in training. Look at where the groups are before you choose.
 
 **Averaging folds.** Fold scores of 0.90, 0.85 and 0.80 have a mean of (0.90 + 0.85 + 0.80) / 3 = 2.55 / 3 = **0.85**. If a random split's mean were 0.95, the gap would be 0.95 - 0.85 = **0.10**.
 :::
 
-### Practice: build an honest test set
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m14_space_time_steps", ML_GUIDED$space_time)
+```
+
+### Your turn: build an honest test set
 
 Click pixels to move them into the test set (about a third of them), so that **no test pixel is within 1 km of a training pixel**. Then compare random and block cross-validation scores from the same model.
 
@@ -8277,8 +8580,6 @@ sketch_exercise_ui("ml_blocks", ML_SPECS$blocks)
 ```{r, echo=FALSE}
 tutor_panel_ui("tutor_accordion_m14_2", "tutor_chat_m14_2")
 ```
-
-Time works the same way. A model that will predict future years should be tested on **later years than it trained on**: **temporal validation**.
 
 ```{r, echo=FALSE}
 quiz_question_ui("m14_temporal_quiz", "You have kudzu labels for 2017-2025 and will use the model to map kudzu next year. How should you split the data to test it?", c(
@@ -8295,14 +8596,40 @@ ml_module_chat(14, "d")
 
 ## Module 14: The field-learning loop
 
-In practice, a model is never finished. The loop:
+::: {.lesson-goal}
+**Goal:** I can describe the predict, inspect, relabel, refit loop, and choose which sites a field crew should check.
+:::
+
+In practice, a model is never finished. Each field season can make it better.
+
+### How it works
+
+The loop:
 
 1. **Predict:** map kudzu across the forest.
 2. **Inspect:** a crew visits some predicted sites.
 3. **Relabel:** record what they actually found, including the model's mistakes.
 4. **Refit:** retrain with the new labels, and repeat.
 
-The human in the loop is what keeps the model honest. **Active learning** is the idea of choosing which sites to visit so each new label teaches the model the most.
+The human in the loop is what keeps the model honest. **Active learning** is choosing which sites to visit so each new label teaches the model the most: usually the sites where the model is **least sure**, with scores near 0.5.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** a model scored six sites **0.97, 0.52, 0.08, 0.45, 0.88 and 0.61**. The crew can check **2**. Which ones?
+
+1. **How far is each score from 0.5?** 0.47, 0.02, 0.42, 0.05, 0.38 and 0.11.
+2. **Pick the two closest:** 0.52 (0.02 away) and 0.45 (0.05 away).
+3. **Why those?** The model can barely tell whether they're kudzu. Whatever the crew finds will change the model the most. Checking the 0.97 site would mostly confirm what it already knows.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m14_loop_steps", ML_GUIDED$loop)
+```
+
+### Your turn: plan the field day
 
 ```{r, echo=FALSE}
 quiz_question_ui("m14_active_quiz", "The crew has time to check 20 sites. Which ones will teach the model the most?", c(
@@ -8319,12 +8646,26 @@ ml_module_chat(14, "e")
 
 ## Module 14: Wrapping up
 
+::: {.lesson-goal}
+**Module goal:** I can tell when a model is overfitting, test a model honestly with cross-validation and with splits by place and by year, spot leakage, and choose which field sites will teach a model the most.
+
+**Check yourself.** Can you:
+
+- spot overfitting by comparing training and test error, and pick the model that will do best on new data?
+- explain how k-fold cross-validation works, and average its fold scores into one estimate?
+- recognize the three common kinds of leakage, and say how to fix each one?
+- build a test set that holds out whole areas or later years, and explain why its score is more honest than a random split's?
+- describe the predict, inspect, relabel, refit loop, and choose which sites a field crew should check?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
+
 **If you remember only a few things from this module:**
 
 - Training error always improves with complexity. Only error on new data tells you when to stop.
 - Cross-validation averages over several splits for a steadier estimate.
 - A score that looks too good usually is: check for leakage.
-- Test the way the model will be used -- on new places (spatial) and later years (temporal).
+- Test the way the model will be used: on new places (spatial) and later years (temporal).
 
 ```{r, echo=FALSE}
 ml_module_chat(14, "f")
@@ -8334,8 +8675,8 @@ ml_module_chat(14, "f")
 # --- Module 15: tutor chats -----------------------------------------------
 wire_tutor_chat("module15_threshold", "tutor_chat_m15_1", "tutor_accordion_m15_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module15_roc", "tutor_chat_m15_2", "tutor_accordion_m15_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(15, letters[1:6], "Evaluating a classifier",
-  "the confusion matrix (true and false positives and negatives); accuracy; class imbalance; precision and recall; choosing a cutoff; scores versus calibrated probabilities; ROC curves and AUC; which measure to report",
+ml_wire_module_chats(15, letters[1:7], "Evaluating a classifier",
+  "classifiers; the confusion matrix (true and false positives and negatives); accuracy; class imbalance; precision and recall; choosing a cutoff; scores versus calibrated probabilities and checking calibration; ROC (receiver operating characteristic) curves; AUC (area under the curve), including counting pairs; which measure to report",
   input, output, session)
 ```
 
@@ -8371,18 +8712,86 @@ quiz_question_server(input, output, session, "m15_auc_quiz", module_number = 15,
 
 sketch_exercise_server(input, output, session, "ml_threshold", "module15_threshold", "tutor_accordion_m15_1", ML_SPECS$threshold)
 sketch_exercise_server(input, output, session, "ml_roc", "module15_roc", "tutor_accordion_m15_2", ML_SPECS$roc)
+
+quiz_question_server(input, output, session, "m15_report_quiz", module_number = 15, list(
+  correct = list(correct = TRUE, message = "Right. Precision is the share of flagged sites that really have kudzu. When every false alarm is expensive and harmful, precision comes first."),
+  wrong_accuracy = list(correct = FALSE, message = "With kudzu at 5% of sites, accuracy can look great while the crew sprays many sites with no kudzu. It hides the mistake that matters here."),
+  wrong_recall = list(correct = FALSE, message = "Recall is about missed patches. Here the costly mistake is spraying a site with no kudzu: a false alarm."),
+  wrong_count = list(correct = FALSE, message = "Flagging fewer sites doesn't by itself make each flag more likely to be right. Precision measures that directly.")
+))
+guided_steps_server(input, output, session, "m15_confusion_steps", ML_GUIDED$confusion)
+guided_steps_server(input, output, session, "m15_cutoff_steps", ML_GUIDED$cutoff)
+guided_steps_server(input, output, session, "m15_calibration_steps", ML_GUIDED$calibration)
+guided_steps_server(input, output, session, "m15_roc_steps", ML_GUIDED$roc15)
+guided_steps_server(input, output, session, "m15_report_steps", ML_GUIDED$report)
+```
+
+## Module 15: Welcome back
+
+::: {.lesson-goal}
+**By the end of this module:** I can count a classifier's right and wrong calls, work out accuracy, precision and recall, choose a cutoff, read an ROC curve and its AUC, and pick the number that fits the decision.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- Logistic regression turns a weighted sum into a **probability** of kudzu, and says kudzu when it's above 0.5. ([Yes-or-no outcomes: logistic regression](#module-8-yes-or-no-outcomes-logistic-regression))
+- A random forest **votes**, so the share of trees saying kudzu works as a score too. ([Random forests](#module-9-random-forests))
+- A model's score only counts if it was tested on data it never learned from, split the way the model will be used: by place and by year. ([Validating across space and time](#module-14-validating-across-space-and-time))
+- A score that looks too good may be **leakage**. ([Leakage](#module-14-leakage))
+- A model is **least sure** about sites with scores near 0.5. ([The field-learning loop](#module-14-the-field-learning-loop))
+:::
+
+A **classifier** is a model that sorts things into classes: kudzu or not kudzu, fish or no fish. Every model you've built for kudzu has been one. This module is about how to tell whether a classifier is any good, and that depends on what its mistakes cost.
+
+You'll count a model's right and wrong calls, see why accuracy can fool you when one class is rare, and trade misses against false alarms by moving a **cutoff**. Then you'll draw an **ROC curve** (short for *receiver operating characteristic*, a name left over from radar operators in World War II), which shows every cutoff at once, and sum it up with its **AUC** (*area under the curve*).
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(15, "g")
 ```
 
 ## Module 15: The confusion matrix
 
-A kudzu classifier makes four kinds of call:
+::: {.lesson-goal}
+**Goal:** I can sort a classifier's calls into the four kinds, and explain why accuracy can fool you when one class is rare.
+:::
+
+A kudzu classifier can be right in two ways and wrong in two ways.
+
+### How it works
 
 | | model says kudzu | model says not kudzu |
 |---|---|---|
 | **really kudzu** | true positive (TP) | false negative (FN): a miss |
 | **really not kudzu** | false positive (FP): a false alarm | true negative (TN) |
 
-**Accuracy** is the share of calls that are right: (TP + TN) / all. It's easy to understand, and easy to be fooled by.
+- This table is called the **confusion matrix**. The four counts always add up to the number of sites.
+- **Accuracy** is the share of calls that are right: (TP + TN) / all. It's easy to understand, and easy to be fooled by.
+- When one class is rare (**class imbalance**), look at what happens to the rare class specifically.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** 100 pixels, **10** of them kudzu. A model flags **12** pixels, and **8** of those really are kudzu. Fill in the four counts and the accuracy.
+
+1. **TP** (kudzu, flagged): 8.
+2. **FP** (flagged, not kudzu): 12 - 8 = 4.
+3. **FN** (kudzu, missed): 10 - 8 = 2.
+4. **TN** (everything else): 100 - 8 - 4 - 2 = 86.
+5. **Accuracy:** (8 + 86) / 100 = **0.94**.
+
+Notice that 86 of the 94 right calls are the easy ones: pixels without kudzu.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m15_confusion_steps", ML_GUIDED$confusion)
+```
+
+### Your turn: the lazy model
 
 ```{r, echo=FALSE}
 quiz_question_ui("m15_imbalance_quiz", "Kudzu covers 2% of the pixels in a forest. A 'model' says 'not kudzu' for every pixel. What's its accuracy?", c(
@@ -8393,25 +8802,29 @@ quiz_question_ui("m15_imbalance_quiz", "Kudzu covers 2% of the pixels in a fores
 ))
 ```
 
-When one class is rare (**class imbalance**), look at what happens to the rare class specifically.
-
 ```{r, echo=FALSE}
 ml_module_chat(15, "a")
 ```
 
 ## Module 15: Precision, recall and the cutoff
 
-Two measures focus on kudzu:
+::: {.lesson-goal}
+**Goal:** I can work out precision and recall at a cutoff, and choose a cutoff based on what each mistake costs.
+:::
+
+Two measures focus on the rare class, kudzu, and a cutoff trades one against the other.
+
+### How it works
 
 - **Precision** = TP / (TP + FP): of the sites you flag, what share really have kudzu? Low precision means wasted trips.
 - **Recall** = TP / (TP + FN): of the real kudzu, what share do you catch? Low recall means missed patches.
+- Most classifiers output a **score**, and you choose a **cutoff**: flag everything at or above it.
+- Lowering the cutoff flags more sites: recall goes up, precision usually goes down. Raising it does the opposite.
 
-Most classifiers output a **score**, and you choose a **cutoff**: flag everything at or above it. Moving the cutoff trades precision against recall.
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-Six sites. Four are really kudzu, with scores 0.9, 0.6, 0.4 and 0.35. Two aren't, with scores 0.7 and 0.2. With a cutoff of **0.5**, every site scoring 0.5 or more is flagged:
+**Task:** six sites. Four are really kudzu, with scores 0.9, 0.6, 0.4 and 0.35. Two aren't, with scores 0.7 and 0.2. Use a cutoff of **0.5**: every site scoring 0.5 or more is flagged.
 
 - **TP** (kudzu, flagged): 0.9 and 0.6, so 2
 - **FP** (not kudzu, flagged): 0.7, so 1
@@ -8427,7 +8840,13 @@ The four counts always add up to the number of sites.
 Lowering the cutoff to 0.3 would catch all 4 kudzu (recall 1), and would still flag the not-kudzu site at 0.7.
 :::
 
-### Practice: choose a cutoff for the field crew
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m15_cutoff_steps", ML_GUIDED$cutoff)
+```
+
+### Your turn: choose a cutoff for the field crew
 
 A model scored 10 sites. The crew must catch **at least 4 of the 5 kudzu patches**, with as few wasted trips as possible. Click on the plot to set your cutoff, then fill in both tables.
 
@@ -8454,9 +8873,41 @@ ml_module_chat(15, "b")
 
 ## Module 15: Scores vs. probabilities
 
-A model's score is often called a "probability", but it only is one if the model is **calibrated**: among all the pixels scored 0.7, about 70% really are kudzu. Many models -- random forests, boosted trees, neural networks -- produce scores that **rank** pixels well but aren't calibrated. Logistic regression usually comes close.
+::: {.lesson-goal}
+**Goal:** I can check whether a model's scores are calibrated, by comparing them with how often kudzu really turns up.
+:::
 
-If you need real probabilities (say, to estimate how many hectares are infested), check calibration on test data first.
+A model's score is often called a "probability". It only is one if the model is calibrated.
+
+### How it works
+
+- A model is **calibrated** when its scores match reality: among all the pixels scored 0.7, about 70% really are kudzu.
+- Many models (random forests, boosted trees, neural networks) produce scores that **rank** pixels well but aren't calibrated. Logistic regression usually comes close.
+- To check, group test pixels by score and compare each group's score with the share that really is kudzu.
+- If you need real probabilities (say, to estimate how many hectares are infested), check calibration on test data first.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** is this model calibrated?
+
+| pixels scored about | how many | really kudzu | share really kudzu |
+|---|---|---|---|
+| 0.2 | 40 | 8 | 8 / 40 = 0.20 |
+| 0.8 | 50 | 26 | 26 / 50 = 0.52 |
+
+1. **Around 0.2:** the share (0.20) matches the score. Calibrated there.
+2. **Around 0.8:** only about half are kudzu. The model is **too confident** at high scores.
+3. **Still useful?** For ranking, yes: 0.8 pixels are kudzu more often than 0.2 pixels. For estimating area from the scores, no.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m15_calibration_steps", ML_GUIDED$calibration)
+```
+
+### Your turn: what does a score mean?
 
 ```{r, echo=FALSE}
 quiz_question_ui("m15_score_quiz", "A random forest gives a pixel a score of 0.7. What can you say?", c(
@@ -8471,19 +8922,29 @@ quiz_question_ui("m15_score_quiz", "A random forest gives a pixel a score of 0.7
 ml_module_chat(15, "c")
 ```
 
-## Module 15: ROC curves and AUC
+## Module 15: Every cutoff at once: ROC curves and AUC
+
+::: {.lesson-goal}
+**Goal:** I can work out the true and false positive rates at a cutoff, plot them as an ROC curve, and explain what its AUC means.
+:::
+
+Each cutoff gives a different trade-off. An ROC curve shows them all on one plot.
+
+### How it works
 
 Each cutoff gives one pair of numbers:
 
 - **True positive rate (TPR)** = TP / all real kudzu. (The same as recall.)
 - **False positive rate (FPR)** = FP / all real non-kudzu.
 
-Plotting the pair for every cutoff gives the **ROC curve**. The **area under it (AUC)** sums up the model across all cutoffs.
+Plotting the pair for every cutoff gives the **ROC curve**: FPR across, TPR up.
+
+The **area under it (AUC)** sums up the model across all cutoffs. It's also the chance that a random kudzu site gets a higher score than a random site without kudzu. **0.5** is guessing (the diagonal line); **1** is perfect.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-The same six sites as the last worked example. Four are kudzu, so TPR = TP / 4. Two aren't, so FPR = FP / 2.
+**Task:** the same six sites as the last worked example. Four are kudzu, so TPR = TP / 4. Two aren't, so FPR = FP / 2.
 
 | cutoff | TP | FP | TPR | FPR | point to plot (FPR, TPR) |
 |---|---|---|---|---|---|
@@ -8492,11 +8953,19 @@ The same six sites as the last worked example. Four are kudzu, so TPR = TP / 4. 
 | 0.3 | 4 | 1 | 1 | 0.5 | (0.5, 1) |
 
 FPR goes **across** and TPR goes **up**. Lowering the cutoff flags more sites, so the points move up and to the right.
+
+**AUC by counting pairs.** There are 4 × 2 = 8 pairs of one kudzu site and one site without. The kudzu site scores higher in 5 of them (0.9 beats both 0.7 and 0.2; 0.6, 0.4 and 0.35 each beat only 0.2). AUC = 5 / 8 ≈ **0.63**.
 :::
 
-### Practice: draw the ROC curve
+### Try it together
 
-Same 10 sites as the last exercise. Fill in the table for three cutoffs, then plot each cutoff's (FPR, TPR) point.
+```{r, echo=FALSE}
+guided_steps_ui("m15_roc_steps", ML_GUIDED$roc15)
+```
+
+### Your turn: draw the ROC curve
+
+Same 10 sites as the cutoff exercise. Fill in the table for three cutoffs, then plot each cutoff's (FPR, TPR) point.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_roc", ML_SPECS$roc)
@@ -8521,20 +8990,72 @@ ml_module_chat(15, "d")
 
 ## Module 15: Which number should you report?
 
-There's no single best measure. Ask what each mistake costs:
+::: {.lesson-goal}
+**Goal:** I can choose which measure to report for a decision, and say how the test data were split.
+:::
+
+There's no single best measure. The right one depends on what each mistake costs.
+
+### How it works
 
 - **AUC** to compare models' ranking ability, before choosing a cutoff.
 - **Recall** when misses are costly (early detection).
 - **Precision** when false alarms are costly (expensive treatment).
 - **Accuracy** only when the classes are roughly balanced and both mistakes cost about the same.
+- And always say **how** the test data were split (Module 14): a great score on a leaky split means little.
 
-And always say **how** the test data were split (Module 14): a great score on a leaky split means little.
+### Watch it done
+
+::: {.worked-example}
+**Case:** two kudzu models, tested by leaving one infestation out. Kudzu covers 4% of the sites, and no one has chosen a cutoff yet.
+
+| model | accuracy | AUC |
+|---|---|---|
+| A | 0.96 | 0.81 |
+| B | 0.96 | 0.90 |
+
+1. **Accuracy:** both 0.96, which a lazy "not kudzu everywhere" model would also get (96% of sites have no kudzu). Here it tells you nothing.
+2. **AUC:** with no cutoff chosen yet, it compares how well they rank. **B** ranks better.
+3. **Once a cutoff is chosen** (based on what misses and false alarms cost), report precision and recall at that cutoff.
+4. **Say how it was tested:** leaving one infestation out, so the scores apply to new patches.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m15_report_steps", ML_GUIDED$report)
+```
+
+### Your turn: costly false alarms
+
+```{r, echo=FALSE}
+quiz_question_ui("m15_report_quiz", "A herbicide crew treats every site the model flags. Each treatment is expensive, and spraying a site with no kudzu harms native plants. Kudzu is at about 5% of sites. Which measure matters most?", c(
+  "Accuracy" = "wrong_accuracy",
+  "Recall" = "wrong_recall",
+  "Precision" = "correct",
+  "The number of sites flagged" = "wrong_count"
+))
+```
 
 ```{r, echo=FALSE}
 ml_module_chat(15, "e")
 ```
 
 ## Module 15: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can count a classifier's right and wrong calls, work out accuracy, precision and recall, choose a cutoff, read an ROC curve and its AUC, and pick the number that fits the decision.
+
+**Check yourself.** Can you:
+
+- sort a classifier's calls into the four kinds, and explain why accuracy can fool you when one class is rare?
+- work out precision and recall at a cutoff, and choose a cutoff based on what each mistake costs?
+- check whether a model's scores are calibrated, by comparing them with how often kudzu really turns up?
+- work out the true and false positive rates at a cutoff, plot them as an ROC curve, and explain what its AUC means?
+- choose which measure to report for a decision, and say how the test data were split?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
 
 **If you remember only a few things from this module:**
 
