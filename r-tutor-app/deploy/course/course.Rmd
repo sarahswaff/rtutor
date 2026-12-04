@@ -4,7 +4,7 @@ output:
   learnr::tutorial:
     progressive: true
     allow_skip: false
-    theme: !expr bslib::bs_theme(version = 5, bootswatch = "cerulean")
+    theme: !expr bslib::bs_theme(version = 5, bg = "#FBF8EA", fg = "#1C2B2E", primary = "#237485", secondary = "#3E5357", success = "#237485", info = "#5EA3AC", warning = "#F2A33A", danger = "#B83A2E", base_font = bslib::font_google("Archivo"))
 runtime: shiny_prerendered
 ---
 
@@ -276,7 +276,7 @@ observeEvent(input$name_exercise_submit, {
         paste(utils::capture.output(print(parsed_result)), collapse = "\n")
       }),
       tags$div(
-        class = if (eval_result$passed) "alert alert-success" else "alert alert-danger",
+        class = if (eval_result$passed) "alert alert-success" else if (is_error) "alert alert-danger" else "alert alert-warning",
         eval_result$message
       )
     )
@@ -3329,7 +3329,7 @@ Here's the fish data sorted by lake. `group_by(lake_site)` makes two groups: the
 ```{r, echo=FALSE}
 by_lake <- fish_clean[order(fish_clean$lake_site), ]
 highlight_table_ui(by_lake, groups = by_lake$lake_site,
-                   caption = "Blue rows: the North Lake group. Orange rows, below the thick line: the South Lake group.")
+                   caption = "Teal rows: the North Lake group. Beige rows, below the thick line: the South Lake group.")
 ```
 
 ### Watch it done
@@ -4661,7 +4661,7 @@ A straight-line model assumes the outcome goes up (or down) by the same amount f
 **Task:** decide whether a straight line fits this plot.
 
 ```{r level-demo, echo=FALSE, fig.height=3}
-plot(demo_level_x, demo_level_y, xlab = "x", ylab = "y", pch = 19, col = "gray40")
+plot(demo_level_x, demo_level_y, xlab = "x", ylab = "y", pch = 19, col = "#237485")
 ```
 
 1. **Look at the left end:** from x = 1 to x = 10, y climbs from about 8 to about 40. That's steep.
@@ -4814,10 +4814,10 @@ $$
 
 ```{r r2-picture, echo=FALSE, fig.height=3}
 par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-plot(demo_r2_x, demo_r2_tight, main = "R-squared about 0.98", xlab = "x", ylab = "y", pch = 19, col = "steelblue")
-abline(lm(demo_r2_tight ~ demo_r2_x), col = "gray30")
-plot(demo_r2_x, demo_r2_loose, main = "R-squared about 0.74", xlab = "x", ylab = "y", pch = 19, col = "steelblue")
-abline(lm(demo_r2_loose ~ demo_r2_x), col = "gray30")
+plot(demo_r2_x, demo_r2_tight, main = "R-squared about 0.98", xlab = "x", ylab = "y", pch = 19, col = "#237485")
+abline(lm(demo_r2_tight ~ demo_r2_x), col = "#1C2B2E")
+plot(demo_r2_x, demo_r2_loose, main = "R-squared about 0.74", xlab = "x", ylab = "y", pch = 19, col = "#237485")
+abline(lm(demo_r2_loose ~ demo_r2_x), col = "#1C2B2E")
 ```
 
 Both plots have the same underlying line. On the left the points hug it; on the right they scatter widely around it, so the line explains less.
@@ -5643,6 +5643,9 @@ source("R/ml_modules.R")
 # exercise_server()'s eval() -- see Module 4's setup note for why globalenv().
 sepia_pairs <- ML_SEPIA_PAIRS
 assign("sepia_pairs", sepia_pairs, envir = globalenv())
+# Module 11's "learn the recipe" guided steps (a grayscale filter).
+gray_pairs <- ML_GRAY_PAIRS
+assign("gray_pairs", gray_pairs, envir = globalenv())
 
 # Every topic in Modules 8-15 ends with a collapsed module-wide tutor chat
 # (unlogged, concept questions). ids: tutor_chat_m<N>_<letter>, with a
@@ -5666,7 +5669,7 @@ ml_module_chat <- function(module_number, s) {
 # --- Module 8: tutor chats ------------------------------------------------
 wire_tutor_chat("module8_best_line", "tutor_chat_m8_1", "tutor_accordion_m8_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module8_logistic_boundary", "tutor_chat_m8_2", "tutor_accordion_m8_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(8, letters[1:7], "Models that weigh and add",
+ml_wire_module_chats(8, letters[1:8], "Models that weigh and add",
   "what machine learning is; supervised, unsupervised and reinforcement learning; what lm() does (the line with the smallest total of squared misses); residuals; outliers; logistic regression and decision boundaries; lasso and ridge regularization; mixed-effects models for grouped data; when linear models fit the data and their limitations",
   input, output, session)
 ```
@@ -5722,12 +5725,10 @@ guided_steps_server(input, output, session, "m8_mixed_steps", ML_GUIDED$mixed)
 guided_steps_server(input, output, session, "m8_when_steps", ML_GUIDED$when8)
 ```
 
-## Module 8: Welcome to machine learning
+## Module 8: Welcome back
 
 ::: {.lesson-goal}
 **By the end of this module:** I can work out by hand how a weighted-sum model makes a prediction, either a number like stream flow or a yes/no like 'is this pixel kudzu?', and choose between linear, logistic, lasso/ridge and mixed-effects models for a given data set.
-
-**This topic:** I can tell supervised, unsupervised and reinforcement learning apart.
 :::
 
 ::: {.lesson-recap}
@@ -5749,6 +5750,18 @@ Two running examples come up again and again:
 The machine learning modules are grouped by **how the models work**: models that weigh and add (this module), models that ask yes/no questions, neural networks, and models that treat data as points in space. Then come two modules on checking a model honestly. Many exercises have you **draw on a plot and work numbers out by hand**: the same calculation the computer does, small enough to do yourself.
 
 Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(8, "h")
+```
+
+## Module 8: Three kinds of machine learning
+
+::: {.lesson-goal}
+**Goal:** I can tell supervised, unsupervised and reinforcement learning apart.
+:::
+
+Machine learning comes in three kinds, depending on what the examples come with. Telling them apart is the first step in picking a model.
 
 ### How it works
 
@@ -5838,7 +5851,7 @@ guided_steps_ui("m8_lm_steps", ML_GUIDED$least_squares)
 
 ### Your turn: beat lm() by hand
 
-Place a line on the plot by clicking two spots. Its equation appears under the plot: use those two numbers for every prediction. Then fill in the table. After you submit, red squares show each miss squared. Your goal: get your total within about 30% of the smallest total possible. A good first try goes through the middle of the points, with about as many points above the line as below it.
+Place a line on the plot by clicking two spots. Its equation appears under the plot: use those two numbers for every prediction. Then fill in the table. After you submit, teal squares show each miss squared. Your goal: get your total within about 30% of the smallest total possible. A good first try goes through the middle of the points, with about as many points above the line as below it.
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_best_line", ML_SPECS$best_line)
@@ -6153,7 +6166,7 @@ ml_module_chat(8, "g")
 # --- Module 9: tutor chats ------------------------------------------------
 wire_tutor_chat("module9_tree_split", "tutor_chat_m9_1", "tutor_accordion_m9_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module9_forest_vote", "tutor_chat_m9_2", "tutor_accordion_m9_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(9, letters[1:6], "Models that ask yes/no questions",
+ml_wire_module_chats(9, letters[1:7], "Models that ask yes/no questions",
   "decision trees and how splits are chosen; greedy splitting; random forests, bootstrap samples, voting and out-of-bag error; gradient boosting and XGBoost; variable importance; SHAP values; importance is not cause; when tree models fit the data and their limitations",
   input, output, session)
 ```
@@ -6211,26 +6224,36 @@ guided_steps_server(input, output, session, "m9_importance_steps", ML_GUIDED$imp
 guided_steps_server(input, output, session, "m9_when_steps", ML_GUIDED$when9)
 ```
 
-## Module 9: Decision trees
+## Module 9: Welcome back
 
 ::: {.lesson-goal}
 **By the end of this module:** I can follow a decision tree to a prediction and find its best first split by hand, explain how random forests and boosting combine many trees, and read which variables a model relies on without mistaking that for cause.
-
-**This topic:** I can count the mistakes a split leaves, and pick the split a decision tree would choose.
 :::
 
 ::: {.lesson-recap}
 **Before you start.** You'll use these from earlier modules:
 
-- **Supervised learning** learns from examples that come with the answer, like pixels labeled kudzu or not. ([Welcome to machine learning](#module-8-welcome-to-machine-learning))
-- Kudzu pixels are described by numbers such as summer and winter greenness: kudzu is green in summer and bare in winter. ([Welcome to machine learning](#module-8-welcome-to-machine-learning))
+- **Supervised learning** learns from examples that come with the answer, like pixels labeled kudzu or not. ([Three kinds of machine learning](#module-8-three-kinds-of-machine-learning))
+- Kudzu pixels are described by numbers such as summer and winter greenness: kudzu is green in summer and bare in winter. ([Module 8 welcome](#module-8-welcome-back))
 - Logistic regression can only split yes from no with one straight line. ([Yes-or-no outcomes](#module-8-yes-or-no-outcomes-logistic-regression))
 - A model has to be judged on data it didn't learn from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
 :::
 
-A **decision tree** predicts by asking a series of yes/no questions: "Is summer greenness above 0.6?" "If so, is winter greenness below 0.5?" Unlike a straight line, a series of questions can carve the data into boxes of any shape.
+Module 8's models weigh and add, so they draw straight lines. This module's models ask **yes/no questions** instead. You'll start with a single decision tree, then see two ways of combining many trees (**random forests** and **gradient boosting**), and finish with how to tell which variables a model relies on.
 
 Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(9, "g")
+```
+
+## Module 9: Decision trees
+
+::: {.lesson-goal}
+**Goal:** I can count the mistakes a split leaves, and pick the split a decision tree would choose.
+:::
+
+A **decision tree** predicts by asking a series of yes/no questions: "Is summer greenness above 0.6?" "If so, is winter greenness below 0.5?" Unlike a straight line, a series of questions can carve the data into boxes of any shape.
 
 ### How it works
 
@@ -6577,7 +6600,7 @@ ml_module_chat(9, "f")
 # --- Module 10: tutor chats -----------------------------------------------
 wire_tutor_chat("module10_forward_pass", "tutor_chat_m10_1", "tutor_accordion_m10_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module10_gradient_descent", "tutor_chat_m10_2", "tutor_accordion_m10_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(10, letters[1:6], "Neural networks: how they learn",
+ml_wire_module_chats(10, letters[1:7], "Neural networks: how they learn",
   "neurons as weighted sums; layers; the ReLU activation and why networks need it; the forward pass; loss; gradient descent and the step size (learning rate); local optima, illustrated by a car climbing a mountain with side hills; random restarts; training curves, epochs and early stopping; when neural networks fit the data and their limitations",
   input, output, session)
 ```
@@ -6588,7 +6611,7 @@ quiz_question_server(input, output, session, "m10_mountain_quiz", module_number 
   correct = list(correct = TRUE, message = "Right. The car only ever looks one step around itself, so from a bad start it can't see the real top. Starting from many spots and keeping the best finish is the usual fix -- try the checkbox."),
   wrong_smaller = list(correct = FALSE, message = "Try it on the plot: smaller steps make the car even more likely to stop on the first little hill it meets."),
   wrong_longer = list(correct = FALSE, message = "The car has already stopped: from where it is, neither direction goes up. More time doesn't change that."),
-  wrong_nothing = list(correct = FALSE, message = "Look at the plot: the gold triangle is much higher than where the car stopped. Its answer is worse than the best one.")
+  wrong_nothing = list(correct = FALSE, message = "Look at the plot: the orange triangle is much higher than where the car stopped. Its answer is worse than the best one.")
 ))
 
 quiz_question_server(input, output, session, "m10_curves_quiz", module_number = 10, list(
@@ -6622,12 +6645,10 @@ sketch_exercise_server(input, output, session, "ml_gradient", "module10_gradient
 ml_mountain_server(input, output)
 ```
 
-## Module 10: From one neuron to a network
+## Module 10: Welcome back
 
 ::: {.lesson-goal}
 **By the end of this module:** I can work out by hand how a small neural network turns inputs into a prediction, and explain how training changes its weights to make better predictions.
-
-**This topic:** I can calculate what a neuron puts out, including the step that turns negative sums into 0, and push numbers through a small network.
 :::
 
 ::: {.lesson-recap}
@@ -6637,6 +6658,20 @@ ml_mountain_server(input, output)
 - `lm()` picks the weights that make the **total of squared misses** as small as possible. ([What lm() actually does](#module-8-what-lm-actually-does))
 - A **slope** says how much one thing changes when another goes up by 1. ([Linear regression](#module-6-linear-regression))
 - A model has to be judged on data it didn't learn from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+:::
+
+This module opens up **neural networks**, the models behind image and language tools. You'll see what a single neuron computes, how neurons connect into a network, and how training nudges the weights, step by step, toward better predictions. Every example is small enough to work out by hand.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(10, "g")
+```
+
+## Module 10: From one neuron to a network
+
+::: {.lesson-goal}
+**Goal:** I can calculate what a neuron puts out, including the step that turns negative sums into 0, and push numbers through a small network.
 :::
 
 A neural network is built from simple pieces called **neurons**. You've already met one: the linear model diagram at the end of Module 8, where each input is multiplied by a weight and the results are added up.
@@ -6806,7 +6841,7 @@ ml_show(ml_mountain_plot(10, 0.5, FALSE), 7)
 
 1. From 10, one step left (9.5) and one step right (10.5) are both **lower**.
 2. So the car stops right where it started. It's on a side hill.
-3. The true top (gold triangle) is near 8, but the car can't see past one step, so it never finds it.
+3. The true top (orange triangle) is near 8, but the car can't see past one step, so it never finds it.
 :::
 
 ### Try it together
@@ -7003,8 +7038,8 @@ ml_module_chat(10, "f")
 wire_tutor_chat("module11_sepia", "tutor_chat_m11_1", "tutor_accordion_m11_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module11_learn_sepia", "tutor_chat_m11_2", "tutor_accordion_m11_2", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module11_sliding_window", "tutor_chat_m11_3", "tutor_accordion_m11_3", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(11, letters[1:7], "Neural networks for images",
-  "images as grids of red/green/blue numbers; applying the same weights to every pixel (a sepia filter as one layer); learning weights from example pairs with lm(); convolution and sliding windows; edge detection; CNNs; U-Net (a label for every pixel) and YOLO (boxes around objects); diffusion models; when image models fit the data and their limitations",
+ml_wire_module_chats(11, letters[1:8], "Neural networks for images",
+  "images as grids of red/green/blue numbers; applying the same weights to every pixel (a sepia filter as one layer); learning weights from example pairs with lm(); convolution and sliding windows; edge detection; convolutional neural networks (CNNs); U-Net (a label for every pixel) and YOLO, 'you only look once' (boxes around objects); diffusion models and why generated images are not measurements; when image models fit the data and their limitations",
   input, output, session)
 ```
 
@@ -7044,11 +7079,54 @@ exercise_server(
   evaluate_fn = evaluate_learn_sepia_exercise
 )
 sketch_exercise_server(input, output, session, "ml_kernel", "module11_sliding_window", "tutor_accordion_m11_3", ML_SPECS$kernel)
+
+quiz_question_server(input, output, session, "m11_diffusion_quiz", module_number = 11, list(
+  correct = list(correct = TRUE, message = "Right. A generated image looks like real places because it learned what they look like, but no satellite took it. It's an illustration, not data about that watershed."),
+  wrong_accurate = list(correct = FALSE, message = "Learning from real images makes its pictures look realistic, not true. It has never seen this watershed: it made up something that looks plausible."),
+  wrong_count = list(correct = FALSE, message = "Counting pixels carefully only measures what's in the picture, and the picture is made up. The count says nothing about the real watershed.")
+))
+guided_steps_server(input, output, session, "m11_sepia_steps", ML_GUIDED$sepia)
+guided_steps_server(input, output, session, "m11_learn_steps", ML_GUIDED$learn_recipe)
+guided_steps_server(input, output, session, "m11_window_steps", ML_GUIDED$window)
+guided_steps_server(input, output, session, "m11_find_steps", ML_GUIDED$find)
+guided_steps_server(input, output, session, "m11_when_steps", ML_GUIDED$when11)
+```
+
+## Module 11: Welcome back
+
+::: {.lesson-goal}
+**By the end of this module:** I can explain how a computer sees an image as a grid of numbers, apply a filter to pixels by hand, and describe how image models learn to find and outline things like kudzu patches, and where they fail.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- A **weighted sum** multiplies each input by its weight and adds the results. A neuron is a weighted sum followed by ReLU, which turns negative sums into 0. ([From one neuron to a network](#module-10-from-one-neuron-to-a-network))
+- In an `lm()` formula, the column to predict goes left of `~` and the predictors go on the right, joined with `+`. ([Linear regression](#module-6-linear-regression))
+- `lm()` finds the weights with the smallest total of squared misses. ([What lm() actually does](#module-8-what-lm-actually-does))
+- Training nudges every weight downhill, step by step, to lower the loss. This is gradient descent. ([Learning means walking downhill](#module-10-learning-means-walking-downhill))
+- A model only knows the kind of data it learned from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+:::
+
+This module is about neural networks that work with **images**: photos, drone pictures and satellite rasters. You'll see how a computer stores a picture as numbers, apply a filter by hand, use `lm()` to learn a filter from examples, and slide a small window across an image to find edges. Then you'll see how image networks use the same pieces to find and outline things like kudzu patches, and where they go wrong.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(11, "h")
 ```
 
 ## Module 11: A picture is a table of numbers
 
-To a computer, a color image is a grid of pixels, and each pixel is three numbers from 0 to 255: **red, green and blue**. (0, 0, 0) is black; (255, 255, 255) is white.
+::: {.lesson-goal}
+**Goal:** I can turn a pixel's red, green and blue numbers into its sepia color by hand, and tell which pixels get capped at 255.
+:::
+
+To a computer, a picture is just a grid of numbers. A photo filter is a recipe that turns each pixel's numbers into new ones. That recipe is the same thing as one layer of a neural network.
+
+### How it works
+
+A color image is a grid of **pixels**. Each pixel is three numbers from 0 to 255: how much **red, green and blue** light it has (often written **RGB**). (0, 0, 0) is black; (255, 255, 255) is white.
 
 A **sepia** filter gives a photo an old brownish look. Each pixel's new color is a weighted sum of its old red, green and blue, using this recipe:
 
@@ -7058,25 +7136,35 @@ A **sepia** filter gives a photo an old brownish look. Each pixel's new color is
 | new G | 0.349 | 0.686 | 0.168 |
 | new B | 0.272 | 0.534 | 0.131 |
 
-Then round to a whole number, and anything above 255 is **capped** at 255. For example, a gray pixel (100, 100, 100) gets new R = 39.3 + 76.9 + 18.9 = 135.1, so 135.
+1. **Multiply** the pixel's R, G and B by the three weights in one row of the recipe, and **add**. Do this once per row: new R, new G, new B.
+2. **Round** to a whole number.
+3. **Cap** anything above 255 at 255, since that's the largest value a pixel can hold.
+
+The same recipe is applied to **every** pixel. That's one layer of a neural network: 3 inputs, 3 weighted sums, the same weights everywhere.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+**Task:** turn a blue-ish pixel, (R, G, B) = (50, 100, 200), sepia.
 
-A blue-ish pixel, (R, G, B) = (50, 100, 200):
+1. **new R** = 0.393 × 50 + 0.769 × 100 + 0.189 × 200 = 19.65 + 76.9 + 37.8 = 134.35, so **134**
+2. **new G** = 0.349 × 50 + 0.686 × 100 + 0.168 × 200 = 17.45 + 68.6 + 33.6 = 119.65, so **120**
+3. **new B** = 0.272 × 50 + 0.534 × 100 + 0.131 × 200 = 13.6 + 53.4 + 26.2 = 93.2, so **93**
 
-- new R = 0.393 × 50 + 0.769 × 100 + 0.189 × 200 = 19.65 + 76.9 + 37.8 = 134.35, so **134**
-- new G = 0.349 × 50 + 0.686 × 100 + 0.168 × 200 = 17.45 + 68.6 + 33.6 = 119.65, so **120**
-- new B = 0.272 × 50 + 0.534 × 100 + 0.131 × 200 = 13.6 + 53.4 + 26.2 = 93.2, so **93**
-
-A pale pixel, (250, 240, 230): new R = 98.25 + 184.56 + 43.47 = 326.28, which is over 255, so it's **capped at 255**. Its new G (290.53) is capped too, but its new B is 226.29, so **226**.
+**A pixel that caps:** a pale pixel, (250, 240, 230), gets new R = 98.25 + 184.56 + 43.47 = 326.28. That's over 255, so it's **capped at 255**. Its new G (290.53) is capped too, but its new B is 226.29, so **226**.
 
 **Which pixels cap?** The new-R weights add up to 0.393 + 0.769 + 0.189 = 1.351. So a gray pixel (v, v, v) gets new R = 1.351 × v, which goes over 255 once v is above about 189. For colored pixels, green counts most. When it's close, work it out.
 :::
 
-### Practice: turn the picture sepia
+### Try it together
 
-Work out the new color for three pixels by hand -- they'll appear in the "Your sepia" picture. Then, on the original picture, click every pixel whose new **red** value would go over 255 and get capped. (You can work these out, or reason about which colors are bright enough.)
+```{r, echo=FALSE}
+guided_steps_ui("m11_sepia_steps", ML_GUIDED$sepia)
+```
+
+### Your turn: turn the picture sepia
+
+Work out the new color for three pixels by hand. They'll appear in the "Your sepia" picture. Then, on the original picture, click every pixel whose new **red** value would go over 255 and get capped. (You can work these out, or reason about which colors are bright enough.)
 
 ```{r, echo=FALSE}
 sketch_exercise_ui("ml_sepia", ML_SPECS$sepia)
@@ -7092,29 +7180,55 @@ ml_module_chat(11, "a")
 
 ## Module 11: Learning the recipe
 
-You were *given* the sepia weights. A neural network has to **learn** its weights from examples. With a recipe this simple, you can do that with `lm()` from Module 8.
+::: {.lesson-goal}
+**Goal:** I can use `lm()` to learn a filter's weights from before-and-after examples.
+:::
+
+You were *given* the sepia weights. A neural network has to **learn** its weights from examples. With a recipe this simple, `lm()` can do it.
+
+### How it works
+
+- Each example is a **pair**: a pixel's colors before the filter, and the value after.
+- The value after is the **outcome**. The colors before are the **predictors**.
+- `lm(outcome ~ R + G + B, data = ...)` finds one weight per predictor, plus an intercept: the weights that make the total of squared misses as small as possible.
+- If the filter really is a weighted sum, those weights are the recipe.
+
+Training a real network works the same way, with millions of weights instead of three, and gradient descent instead of `lm()`.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** find the two weights in a recipe for fish weight. Here `weight` is exactly 2 × `length` + 3 × `girth`, but `lm()` isn't told that.
+
+1. **Make the examples:**
+
+```{r, echo=TRUE}
+toy <- data.frame(length = c(10, 12, 15, 18, 20, 25), girth = c(4, 6, 5, 8, 7, 9))
+toy$weight <- 2 * toy$length + 3 * toy$girth
+```
+
+2. **Fit the model:** the outcome goes left of `~`, the predictors right of it, joined with `+`.
+
+```{r, echo=TRUE}
+round(coef(lm(weight ~ length + girth, data = toy)), 3)
+```
+
+3. **Read the weights:** one per predictor, 2 for `length` and 3 for `girth`, plus the intercept (about 0 here, since nothing was added on top). `lm()` found the recipe from the data alone.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m11_learn_steps", ML_GUIDED$learn_recipe)
+```
+
+### Your turn: recover the sepia weights
 
 `sepia_pairs` has 12 pixels' original colors and the red value a sepia filter gave them:
 
 ```{r, echo=FALSE}
 head(ML_SEPIA_PAIRS)
 ```
-
-::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-With more than one predictor, an `lm()` formula lists them all after `~`, joined with `+`. Here, `weight` is exactly 2 × `length` + 3 × `girth`, and `lm()` finds those two numbers from the data alone:
-
-```{r, echo=TRUE}
-toy <- data.frame(length = c(10, 12, 15, 18, 20, 25), girth = c(4, 6, 5, 8, 7, 9))
-toy$weight <- 2 * toy$length + 3 * toy$girth
-round(coef(lm(weight ~ length + girth, data = toy)), 3)
-```
-
-You get one coefficient per predictor, plus the intercept (about 0 here, since nothing was added on top).
-:::
-
-### Practice: recover the weights
 
 Replace `FIXME` with a formula that predicts `new_R` from `R`, `G` and `B`. If you get it right, the coefficients will be the first row of the recipe.
 
@@ -7132,18 +7246,29 @@ ml_module_chat(11, "b")
 
 ## Module 11: Looking at neighbors: convolution
 
+::: {.lesson-goal}
+**Goal:** I can slide a 3 × 3 window across an image by hand, and say what kind of edge the window finds.
+:::
+
 The sepia recipe looks at **one pixel at a time**. To find edges, textures or shapes, a model has to look at each pixel **together with its neighbors**.
 
-A **convolution** slides a small window of weights (say 3 × 3) across the image. At each position, it multiplies each of the 9 pixels under the window by the weight in the same position, and adds all 9 up. That sum is one pixel of the output.
+### How it works
 
-The window below has -1s on the left and 1s on the right: it gives a big number where pixels get brighter from left to right. For example, output row 1, column 1 uses the image's top-left 3 × 3 patch. Its rows give (-10 + 10) + (-10 + 10) + (-10 + 90) = 80.
+A **convolution** slides a small window of weights (say 3 × 3) across the image.
+
+1. **Place** the window over a 3 × 3 patch of the image. Output row r, column c uses the patch whose **top-left corner** is image row r, column c.
+2. **Multiply** each of the 9 pixels by the window weight in the same spot.
+3. **Add** all 9 products. That sum is one pixel of the output.
+4. **Slide** the window one step and repeat. A 3 × 3 window fits in a 5 × 5 image 3 ways across and 3 ways down, so the output is 3 × 3.
+
+The window in this topic has -1s down the left, 0s in the middle and 1s down the right. It gives a big number where pixels get **brighter from left to right**: an edge. With this window there's a shortcut: the output is the right column's sum minus the left column's sum.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+**Task:** work out one output cell.
 
-**Finding the patch.** Output row r, column c uses the 3 × 3 patch of the image whose **top-left corner** is image row r, column c. So output row 2, column 3 uses image rows 2-4 and columns 3-5.
-
-**A different 3 × 3 patch:**
+1. **Find the patch.** Output row 2, column 3 uses image rows 2-4 and columns 3-5. Say that patch is:
 
 ```
 20  20  80
@@ -7151,16 +7276,21 @@ The window below has -1s on the left and 1s on the right: it gives a big number 
 80  80  80
 ```
 
-Multiply each number by the window weight in the same spot (-1 on the left, 0 in the middle, 1 on the right), then add all nine:
-
-- row 1: -20 + 0 + 80 = 60
-- row 2: -20 + 0 + 80 = 60
-- row 3: -80 + 0 + 80 = 0
-
-Total: **120**. With this window there's a shortcut: the output is the right column's sum minus the left column's sum, (80 + 80 + 80) - (20 + 20 + 80) = 120.
+2. **Multiply and add, row by row** (-1 on the left, 0 in the middle, 1 on the right):
+    - row 1: -20 + 0 + 80 = 60
+    - row 2: -20 + 0 + 80 = 60
+    - row 3: -80 + 0 + 80 = 0
+3. **Total:** 60 + 60 + 0 = **120**.
+4. **Check with the shortcut:** (80 + 80 + 80) - (20 + 20 + 80) = 240 - 120 = 120.
 :::
 
-### Practice: slide the window
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m11_window_steps", ML_GUIDED$window)
+```
+
+### Your turn: slide the window
 
 Compute four output cells. Then click every output cell you predict will be a **strong edge** (150 or more).
 
@@ -7185,18 +7315,47 @@ quiz_question_ui("m11_conv_quiz", "What can a convolution window detect that the
 ml_module_chat(11, "c")
 ```
 
-## Module 11: CNNs, U-Net and YOLO
+## Module 11: Finding and outlining things in images
 
-A **convolutional neural network (CNN)** stacks many windows in layers, with ReLU in between. Nobody chooses the window weights: they're **learned** by gradient descent, like any other weights. Early layers end up finding edges; later layers combine edges into textures and shapes.
+::: {.lesson-goal}
+**Goal:** I can explain what an image network learns, and choose between a model that labels every pixel and one that draws boxes.
+:::
 
-Two kinds of CNN answer two different questions:
+Image networks are built from the pieces you've just used: sliding windows, weighted sums and ReLU. What makes them powerful is that they **learn** their own windows.
+
+### How it works
+
+A **convolutional neural network**, or **CNN**, stacks many sliding windows in layers, with ReLU in between. Nobody chooses the window weights: they're **learned** by gradient descent, like any other weights. Early layers end up finding edges. Later layers combine edges into textures and shapes, like the leaf pattern of a kudzu patch.
+
+Two common kinds of CNN give two different kinds of answer:
 
 ```{r, echo=FALSE, fig.width=8, fig.height=3.8}
 ml_show(ml_viz_unet_yolo())
 ```
 
-- **U-Net** labels **every pixel**: this one kudzu, that one not. Good for mapping and measuring area.
-- **YOLO** ("you only look once") draws a **box** around each object it finds. Good for finding and counting things.
+- **U-Net** labels **every pixel**: this one kudzu, that one not. (It's named for the U shape of its layers: it shrinks the image down to work out *what* is there, then builds it back up to full size to say exactly *where*.) Good for mapping and measuring area.
+- **YOLO**, short for "**you only look once**", looks at the whole image in one pass and draws a **box** around each object it finds, with a score for how sure it is ("kudzu 0.94"). Good for finding and counting things.
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** a county wants to know **how many separate kudzu patches** grow along a 40 km stretch of highway, from photos taken by a camera on a truck.
+
+1. **What's the question?** A count of patches, one number per patch.
+2. **Which output gives one thing per patch?** Boxes: each box is one patch.
+3. **Is exact area needed?** No, only how many.
+4. **Decision:** a box-drawing model like YOLO. Count the boxes with a high score.
+
+If the county later asks for the **area** of each patch, a box would overstate it, since a box includes the ground around the patch. Then a pixel-labeling model like U-Net is the better choice.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m11_find_steps", ML_GUIDED$find)
+```
+
+### Your turn: pick the output
 
 ```{r, echo=FALSE}
 quiz_question_ui("m11_unet_quiz", "You need the total area of kudzu in a county, from drone images. Which kind of output do you want?", c(
@@ -7212,13 +7371,42 @@ ml_module_chat(11, "d")
 
 ## Module 11: Making new images: diffusion
 
-**Diffusion models** generate images. During training, a network sees images with a little noise added and learns to remove it. To make a new image, start from pure noise and remove a little at a time, over and over:
+::: {.lesson-goal}
+**Goal:** I can describe how a diffusion model makes a new image, and explain why its images aren't data about real places.
+:::
+
+The image models so far **read** images. **Diffusion models** **make** new ones. They're behind most AI image generators.
+
+### How it works
+
+- **Training:** the network sees real images with a little random noise added, and learns to remove that noise.
+- **Making an image:** start from pure noise. Remove a little noise, then a little more, over and over. A new image appears that looks like the ones it trained on.
 
 ```{r, echo=FALSE, fig.width=8, fig.height=2.8}
 ml_show(ml_viz_diffusion())
 ```
 
-The same idea is behind most AI image generators.
+A generated image is **made up**. It looks like real places because it learned what real places look like, but it isn't a picture of any actual place.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a student asks an image generator for "a satellite image of a wetland in Alabama with invasive plants," and gets a realistic-looking picture.
+
+1. **Where did it come from?** Noise, cleaned up step by step into something that looks like the wetland images it trained on.
+2. **Is it a picture of a real wetland?** No. No satellite took it.
+3. **So:** it's fine as an illustration, but it can't be used to measure anything, like plant cover, about a real place.
+:::
+
+### Your turn: generated or measured?
+
+```{r, echo=FALSE}
+quiz_question_ui("m11_diffusion_quiz", "A diffusion model makes a realistic satellite image of a watershed you've never surveyed. Can you use it to estimate the kudzu cover there?", c(
+  "Yes -- it learned from real satellite images, so it's accurate" = "wrong_accurate",
+  "No -- it's a made-up picture that looks real, not a measurement of that place" = "correct",
+  "Yes, if you count the pixels carefully" = "wrong_count"
+))
+```
 
 ```{r, echo=FALSE}
 ml_module_chat(11, "e")
@@ -7226,16 +7414,44 @@ ml_module_chat(11, "e")
 
 ## Module 11: When to use it, and when not
 
+::: {.lesson-goal}
+**Goal:** I can decide whether an image network fits a problem, and name its main limitations.
+:::
+
+Image networks are the best tools we have for pictures, and a poor choice for almost everything else.
+
+### How it works
+
 **Good data for image networks:**
 
 - Images and rasters where **spatial pattern** matters: shapes, textures, edges, what's next to what.
-- Many labeled images (or a pretrained network you can adapt with fewer).
+- **Many** labeled images (thousands), or a network already trained on other images that you adapt with fewer (a few hundred).
 
 **Limitations:**
 
-- **Labels are expensive.** A U-Net needs examples where every pixel has been labeled.
-- **Only knows the images it trained on.** A different sensor, season, or lighting can break it.
+- **Labels are expensive.** A U-Net needs examples where every pixel has been labeled by hand.
+- **Only knows the images it trained on.** A different sensor, season or lighting can break it, and it won't warn you.
 - Training is **slow and costly**, and the result is hard to explain.
+- **Tables** of numbers (one row per site) have no neighbors for a window to look at. Use a linear model or a forest instead.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a state agency has 20,000 aerial photos from the same camera, 2,000 of them with every kudzu pixel outlined by hand. They want to map kudzu across the state from photos taken the same way.
+
+1. **Is it an image where shapes and textures matter?** Yes.
+2. **Enough labeled examples?** Yes: 2,000 fully labeled photos.
+3. **Will it be used on images like the ones it learned from?** Yes: same camera, same kind of photo.
+4. **Decision:** a pixel-labeling image network (like U-Net) fits well.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m11_when_steps", ML_GUIDED$when11)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m11_data_quiz", "Which of these is the best fit for a CNN?", c(
@@ -7261,10 +7477,25 @@ ml_module_chat(11, "f")
 
 ## Module 11: Wrapping up
 
+::: {.lesson-goal}
+**Module goal:** I can explain how a computer sees an image as a grid of numbers, apply a filter to pixels by hand, and describe how image models learn to find and outline things like kudzu patches, and where they fail.
+
+**Check yourself.** Can you:
+
+- turn a pixel's red, green and blue numbers into its sepia color by hand, and tell which pixels get capped at 255?
+- use `lm()` to learn a filter's weights from before-and-after examples?
+- slide a 3 × 3 window across an image by hand, and say what kind of edge the window finds?
+- explain what an image network learns, and choose between a model that labels every pixel and one that draws boxes?
+- describe how a diffusion model makes a new image, and explain why its images aren't data about real places?
+- decide whether an image network fits a problem, and name its main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
+
 **If you remember only a few things from this module:**
 
 - An image is a grid of numbers. Applying the same weights to every pixel is one layer of a network.
-- Training means finding weights from examples -- you did it with `lm()`.
+- Training means finding weights from examples. You did it with `lm()`.
 - A convolution looks at each pixel with its neighbors. CNNs stack learned windows to find edges, then shapes.
 - U-Net labels every pixel; YOLO boxes objects. Both only know the kind of images they were trained on.
 
@@ -7276,8 +7507,8 @@ ml_module_chat(11, "g")
 # --- Module 12: tutor chats -----------------------------------------------
 wire_tutor_chat("module12_bucket_memory", "tutor_chat_m12_1", "tutor_accordion_m12_1", "Ask the Tutor", input, output, session)
 wire_tutor_chat("module12_attention", "tutor_chat_m12_2", "tutor_accordion_m12_2", "Ask the Tutor", input, output, session)
-ml_wire_module_chats(12, letters[1:6], "Neural networks for sequences",
-  "why order matters in time series; lagged predictors; memory, illustrated with a leaky bucket; LSTMs and their forget and input gates; attention and transformers; foundation models; forecasting and growing uncertainty; when sequence models fit the data and their limitations",
+ml_wire_module_chats(12, letters[1:7], "Neural networks for sequences",
+  "why order matters in time series; lagged predictors; memory, illustrated with a leaky bucket; LSTM (long short-term memory) networks and their forget and input gates; attention and transformers; foundation models; forecasting, growing uncertainty and how far ahead a forecast can be trusted; when sequence models fit the data and their limitations",
   input, output, session)
 ```
 
@@ -7306,18 +7537,79 @@ quiz_question_server(input, output, session, "m12_limit_quiz", module_number = 1
 
 sketch_exercise_server(input, output, session, "ml_bucket", "module12_bucket_memory", "tutor_accordion_m12_1", ML_SPECS$bucket)
 sketch_exercise_server(input, output, session, "ml_attention", "module12_attention", "tutor_accordion_m12_2", ML_SPECS$attention)
+
+quiz_question_server(input, output, session, "m12_gate_quiz", module_number = 12, list(
+  correct = list(correct = TRUE, message = "Right. Each step keeps forget gate × memory, so a gate near 1 keeps nearly everything. The LSTM has learned that earlier storms still matter during a dry spell, the way a watershed keeps draining for days."),
+  wrong_forgets = list(correct = FALSE, message = "That would be a forget gate near 0. Kept = forget gate × memory, so a gate near 1 keeps almost all of it."),
+  wrong_input = list(correct = FALSE, message = "How much new rain gets in is the input gate's job. The forget gate is about the memory already there."),
+  wrong_stops = list(correct = FALSE, message = "The gates only control the memory. The LSTM keeps predicting every step.")
+))
+
+quiz_question_server(input, output, session, "m12_forecast_quiz", module_number = 12, list(
+  correct = list(correct = TRUE, message = "Right: 4 days ahead the band reaches 1 + 2 × 4 = 9, just within what you need. At 5 days it's 11, too wide."),
+  wrong_one = list(correct = FALSE, message = "1 day ahead the band is only 1 + 2 = 3. You can go further. Find the last day where 1 + 2 × days is 9 or less."),
+  wrong_nine = list(correct = FALSE, message = "9 days ahead the band reaches 1 + 2 × 9 = 19, far wider than 9. Find the last day where 1 + 2 × days is 9 or less."),
+  wrong_any = list(correct = FALSE, message = "A smooth forecast line can still be far off. The band, which widens every day, tells you how far off it could be.")
+))
+guided_steps_server(input, output, session, "m12_bucket_steps", ML_GUIDED$bucket)
+guided_steps_server(input, output, session, "m12_lstm_steps", ML_GUIDED$lstm)
+guided_steps_server(input, output, session, "m12_attention_steps", ML_GUIDED$attention)
+guided_steps_server(input, output, session, "m12_forecast_steps", ML_GUIDED$forecast)
+guided_steps_server(input, output, session, "m12_when_steps", ML_GUIDED$when12)
+```
+
+## Module 12: Welcome back
+
+::: {.lesson-goal}
+**By the end of this module:** I can explain why order matters for data like daily rain and stream flow, run a simple memory model and an attention step by hand, and say how far ahead a forecast can be trusted.
+:::
+
+::: {.lesson-recap}
+**Before you start.** You'll use these from earlier modules:
+
+- A **weighted sum** multiplies each input by its weight and adds the results. ([From one neuron to a network](#module-10-from-one-neuron-to-a-network))
+- A network's weights are **learned** from examples, by training. ([Learning means walking downhill](#module-10-learning-means-walking-downhill), [Learning the recipe](#module-11-learning-the-recipe))
+- Each predictor in a model is a column of the data. ([Linear regression](#module-6-linear-regression))
+- A model only knows the kind of data it learned from. ([Training data vs. new data](#module-6-training-data-vs.-new-data))
+:::
+
+This module is about data that comes **in order**: daily rain and stream flow, yearly satellite images, even the words in a sentence. Data measured step after step like this is called a **time series**. In a time series, what happened earlier shapes what happens next, so a model needs some way to see the past.
+
+You'll run a simple memory model (a leaky bucket) by hand, then see how an **LSTM** network (short for *long short-term memory*) learns its own version of the bucket. Then you'll work out an **attention** step, the idea behind transformers and today's large AI models, and finish with how far ahead a forecast can be trusted.
+
+Each topic follows the same pattern: **How it works** (the idea, with a picture), **Watch it done** (a worked example), **Try it together** (small steps, checked as you go), then **Your turn** (a quiz or exercise on your own). Every topic ends with a tutor panel for questions about the module's ideas, and graded exercises have their own tutor too.
+
+```{r, echo=FALSE}
+ml_module_chat(12, "g")
 ```
 
 ## Module 12: Memory: the leaky bucket
 
-At a stream gauge, **order matters**: rain takes time to reach the stream, so today's flow depends on rain from earlier days. One way to handle that is **lagged predictors** -- extra columns for yesterday's rain, the day before's, and so on. Another is a model with **memory** that carries information from step to step.
+::: {.lesson-goal}
+**Goal:** I can explain why a model needs earlier days for data like rain and stream flow, and run a simple memory model by hand.
+:::
 
-Picture the watershed as a leaky bucket. Each step, some of the stored water flows out, the rest is kept, and some of the new rain gets in.
+At a stream gauge, **order matters**: rain takes time to reach the stream, so today's flow depends on rain from earlier days. A model that only sees today's rain will miss that.
+
+### How it works
+
+There are two ways to give a model the past:
+
+- **Lagged predictors:** extra columns for yesterday's rain, the day before's, and so on. Simple, but you have to guess how many days back to go.
+- **Memory:** the model carries a running number from step to step, and updates it as each new input arrives.
+
+Picture the watershed as a **leaky bucket**, with storage as its memory. Each step:
+
+1. **Water in** = 0.5 × rain (half the rain gets in).
+2. **Kept** = 0.5 × storage before (half the stored water stays).
+3. **Flow out** = 0.5 × storage before (the other half leaves).
+4. **Storage after** = kept + water in.
+5. The next step's **storage before** is this step's storage after.
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
-
-The same bucket (keep half, let half the rain in), with rain of 10, 0 and 4:
+**Task:** run the bucket for rain of 10, 0 and 4, starting empty.
 
 | step | rain | storage before | water in = 0.5 × rain | kept = 0.5 × before | flow out = 0.5 × before | storage after = kept + in |
 |---|---|---|---|---|---|---|
@@ -7327,10 +7619,16 @@ The same bucket (keep half, let half the rain in), with rain of 10, 0 and 4:
 
 Each step's "storage before" is the previous step's "storage after".
 
-Notice step 1: it rained, but **nothing flowed out**. Flow out comes from the storage *before* the step, so new water leaves one step later, and then trickles out over the steps after that.
+Notice step 1: it rained, but **nothing flowed out**. Flow out comes from the storage *before* the step, so new water leaves one step later, and then trickles out over the steps after that. And on step 2 there was no rain at all, but water still flowed: the bucket remembered step 1's rain.
 :::
 
-### Practice: run the bucket
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m12_bucket_steps", ML_GUIDED$bucket)
+```
+
+### Your turn: run the bucket
 
 First **predict**: sketch the flow you expect at each time step (click above a step, at least 4 of them) and lock it in. Then fill in the table, one step at a time.
 
@@ -7343,19 +7641,6 @@ tutor_panel_ui("tutor_accordion_m12_1", "tutor_chat_m12_1")
 ```
 
 ```{r, echo=FALSE}
-ml_module_chat(12, "a")
-```
-
-## Module 12: LSTM: a learned bucket
-
-An **LSTM** (long short-term memory) network carries a running memory from step to step, like your bucket's storage. **Gates** control it:
-
-- The **forget gate** decides how much of the memory to keep each step (your bucket kept half).
-- The **input gate** decides how much of the new input to let in (your bucket let half the rain in).
-
-In your bucket the gates were fixed at 0.5. In an LSTM they're **learned** from data, and they change with the input -- for example, letting more in during a storm.
-
-```{r, echo=FALSE}
 quiz_question_ui("m12_lag_quiz", "Flow at a gauge usually peaks two days after heavy rain. A model only gets today's rainfall as input. What happens?", c(
   "It misses the delay -- it needs past rain, through lagged columns or memory" = "correct",
   "It works fine, since rain drives flow" = "wrong_fine",
@@ -7365,17 +7650,88 @@ quiz_question_ui("m12_lag_quiz", "Flow at a gauge usually peaks two days after h
 ```
 
 ```{r, echo=FALSE}
+ml_module_chat(12, "a")
+```
+
+## Module 12: A learned bucket: LSTM networks
+
+::: {.lesson-goal}
+**Goal:** I can explain how an LSTM's gates control its memory, and work out one memory step by hand.
+:::
+
+Your bucket always kept half and let half in. An LSTM network works the same way, except it **learns** how much to keep and let in, and can change that from step to step.
+
+### How it works
+
+An LSTM carries a running **memory** from step to step, like your bucket's storage. Two **gates**, each a number between 0 and 1, control it:
+
+- The **forget gate** says how much of the memory to keep. (Your bucket kept 0.5.)
+- The **input gate** says how much of the new input to let in. (Your bucket let 0.5 of the rain in.)
+
+Each step:
+
+1. **Kept** = forget gate × memory before
+2. **In** = input gate × new input
+3. **Memory after** = kept + in
+
+In your bucket the gates were fixed at 0.5. In an LSTM, each gate is set by a small neuron, so its weights are **learned** in training, and the gate changes with the input: for example, letting more in during a storm. (A third gate, the *output gate*, decides how much of the memory to use for each prediction.)
+
+### Watch it done
+
+::: {.worked-example}
+**Task:** one LSTM memory step. Memory before is **10**, today's input is **6**, the forget gate is **0.8** and the input gate is **0.5**.
+
+1. **Kept** = 0.8 × 10 = 8
+2. **In** = 0.5 × 6 = 3
+3. **Memory after** = 8 + 3 = **11**
+
+A forget gate of 0.8 means the memory fades slowly: after a dry week, 0.8 × 0.8 × ... (7 times) ≈ 0.21 of it is still there. With a forget gate of 0.5, only 0.5^7^ ≈ 0.008 would be left.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m12_lstm_steps", ML_GUIDED$lstm)
+```
+
+### Your turn: read the gates
+
+```{r, echo=FALSE}
+quiz_question_ui("m12_gate_quiz", "During a long dry spell, an LSTM's forget gate stays close to 1. What does that mean?", c(
+  "It keeps almost all of its memory of earlier storms, so that memory fades very slowly" = "correct",
+  "It forgets everything from before the dry spell" = "wrong_forgets",
+  "It lets in lots of new rain" = "wrong_input",
+  "It stops making predictions" = "wrong_stops"
+))
+```
+
+```{r, echo=FALSE}
 ml_module_chat(12, "b")
 ```
 
 ## Module 12: Attention and transformers
 
-An LSTM passes memory along one step at a time, so information from long ago fades. **Attention** takes a different approach: to predict today, look back at **every** earlier step, score how relevant each one is, and take a weighted average.
+::: {.lesson-goal}
+**Goal:** I can turn attention scores into weights, and work out an attention step by hand.
+:::
+
+An LSTM passes its memory along one step at a time, so something from long ago fades. **Attention** takes a different approach: to predict today, look back at **every** earlier step at once.
+
+### How it works
+
+1. **Score** each earlier step: how relevant is it to today? (The network learns how to score.)
+2. **Turn scores into weights:** weight = score / total score. The weights always add up to 1.
+3. **Take the weighted average:** add up weight × value for every step.
+
+A **transformer** is a network built from attention layers. Transformers power large language models, and **foundation models**: huge networks trained once on enormous data sets, then reused for many tasks. The 64 kudzu numbers come from one of these, trained on years of satellite imagery (Module 13).
+
+### Watch it done
 
 ::: {.worked-example}
-**Worked example** (different numbers from the exercise below)
+**Task:** three earlier days, with scores 3, 1 and 1 and flows 6, 2 and 10.
 
-Three earlier days, with scores 3, 1 and 1 and flows 6, 2 and 10.
+1. **Total score:** 3 + 1 + 1 = 5.
+2. **Weights:**
 
 | day | score | flow | weight = score / total |
 |---|---|---|---|
@@ -7383,14 +7739,18 @@ Three earlier days, with scores 3, 1 and 1 and flows 6, 2 and 10.
 | 2 days ago | 1 | 2 | 1 / 5 = 0.2 |
 | 3 days ago | 1 | 10 | 1 / 5 = 0.2 |
 
-The total score is 3 + 1 + 1 = 5, and the weights add up to 1.
+3. **Weighted average flow** = 0.6 × 6 + 0.2 × 2 + 0.2 × 10 = 3.6 + 0.4 + 2 = **6.0**.
 
-Weighted average flow = 0.6 × 6 + 0.2 × 2 + 0.2 × 10 = 3.6 + 0.4 + 2 = **6.0**.
-
-To draw a weight, click above its day at the height of the weight. For 1 day ago, that's 0.6.
+In the exercise you'll also draw each weight as a bar: click above its day at the height of the weight. For 1 day ago here, that would be 0.6.
 :::
 
-### Practice: compute attention by hand
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m12_attention_steps", ML_GUIDED$attention)
+```
+
+### Your turn: compute attention by hand
 
 A model predicting today's flow gave these relevance scores to the last 5 days. Turn the scores into weights that add up to 1, compute the weighted average flow, and draw each weight as a bar.
 
@@ -7402,21 +7762,56 @@ sketch_exercise_ui("ml_attention", ML_SPECS$attention)
 tutor_panel_ui("tutor_accordion_m12_2", "tutor_chat_m12_2")
 ```
 
-A **transformer** is a network built from attention layers. Transformers power large language models, and **foundation models** -- huge networks trained once on enormous data sets, then reused for many tasks. The 64 kudzu numbers come from one of these, trained on years of satellite imagery (Module 13).
-
 ```{r, echo=FALSE}
 ml_module_chat(12, "c")
 ```
 
 ## Module 12: Forecasting
 
-Forecasting predicts the next steps of a sequence. To go several days out, a model often feeds its own predictions back in as inputs, so small errors **compound**:
+::: {.lesson-goal}
+**Goal:** I can explain why a forecast gets less certain the further ahead it looks, and work out how far ahead it can be trusted.
+:::
+
+Forecasting predicts the next steps of a sequence: tomorrow's flow, next week's, next month's. How far ahead you can trust it matters as much as the forecast itself.
+
+### How it works
+
+- To forecast one day ahead, the model uses real data up to today.
+- To go further, it feeds its **own predictions** back in as inputs: day 2's forecast is built on day 1's forecast, and so on.
+- So small errors **compound**, and the **uncertainty band** (how far off the forecast could be, above and below) gets wider each day.
+- A forecast can be trusted only as far ahead as its band stays narrower than what your decision can tolerate.
 
 ```{r, echo=FALSE, fig.width=7.5, fig.height=4}
 ml_show(ml_viz_forecast(), 7.5)
 ```
 
-A good forecast always comes with its uncertainty, and that uncertainty grows the further ahead you look.
+### Watch it done
+
+::: {.worked-example}
+**Task:** in the plot above, the band reaches about **1.5 + 0.55 × (days ahead)** above and below the dashed forecast. A flood warning needs the forecast to be off by **5 or less**. How far ahead can it be trusted?
+
+1. **1 day ahead:** 1.5 + 0.55 × 1 ≈ 2.1. Fine.
+2. **6 days ahead:** 1.5 + 0.55 × 6 = 4.8. Still under 5.
+3. **7 days ahead:** 1.5 + 0.55 × 7 ≈ 5.4. Too wide.
+4. **Answer:** about **6 days**. Beyond that, the forecast line still looks smooth and confident, but the band says not to rely on it.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m12_forecast_steps", ML_GUIDED$forecast)
+```
+
+### Your turn: how far can you trust it?
+
+```{r, echo=FALSE}
+quiz_question_ui("m12_forecast_quiz", "A flow forecast's uncertainty band reaches 1 + 2 × (days ahead) above and below the forecast. Your decision needs it to be off by 9 or less. How far ahead can you trust it?", c(
+  "1 day" = "wrong_one",
+  "4 days" = "correct",
+  "9 days" = "wrong_nine",
+  "As far as you like -- the forecast line is smooth" = "wrong_any"
+))
+```
 
 ```{r, echo=FALSE}
 ml_module_chat(12, "d")
@@ -7424,17 +7819,44 @@ ml_module_chat(12, "d")
 
 ## Module 12: When to use it, and when not
 
-**Good data for sequence models (LSTM, transformers):**
+::: {.lesson-goal}
+**Goal:** I can decide whether a sequence model fits a problem, and name its main limitations.
+:::
+
+Sequence models are powerful when there's a long, steady record to learn from, and easy to over-trust when there isn't.
+
+### How it works
+
+**Good data for sequence models (LSTMs, transformers):**
 
 - **Ordered** data where the past shapes what comes next: daily flow and rainfall, yearly imagery, text.
-- **Long** records -- years of daily data, not weeks.
+- **Long** records: years of daily data, not weeks.
 
 **Limitations:**
 
-- **Need long records** to learn from; on short series, a simple model with lagged predictors often does as well.
+- **Need long records** to learn from. On short series, a simple model with lagged predictors often does as well.
 - **Errors compound** when forecasting many steps ahead.
-- **Assume the future behaves like the past.** A new dam, land-use change, or a shifting climate breaks the patterns they learned.
+- **Assume the future behaves like the past.** A new dam, land-use change or a shifting climate breaks the patterns they learned.
 - Slow to train and hard to explain.
+
+### Watch it done
+
+::: {.worked-example}
+**Case:** a gauge has **25 years** of daily rainfall and flow. Nothing major has changed upstream. The team wants to forecast flow 1-3 days ahead.
+
+1. **Is the data ordered, with the past shaping the future?** Yes: rain takes days to reach the gauge.
+2. **Is the record long?** Yes: 25 years of seasons, storms and droughts.
+3. **Will the future behave like the past?** As far as anyone knows: nothing has changed upstream.
+4. **Decision:** an LSTM fits well, for short-range forecasts with their uncertainty shown.
+:::
+
+### Try it together
+
+```{r, echo=FALSE}
+guided_steps_ui("m12_when_steps", ML_GUIDED$when12)
+```
+
+### Your turn: pick the right tool
 
 ```{r, echo=FALSE}
 quiz_question_ui("m12_data_quiz", "Which of these is the best fit for an LSTM?", c(
@@ -7459,6 +7881,20 @@ ml_module_chat(12, "e")
 ```
 
 ## Module 12: Wrapping up
+
+::: {.lesson-goal}
+**Module goal:** I can explain why order matters for data like daily rain and stream flow, run a simple memory model and an attention step by hand, and say how far ahead a forecast can be trusted.
+
+**Check yourself.** Can you:
+
+- explain why a model needs earlier days for data like rain and stream flow, and run a simple memory model by hand?
+- explain how an LSTM's gates control its memory, and work out one memory step by hand?
+- turn attention scores into weights, and work out an attention step by hand?
+- explain why a forecast gets less certain the further ahead it looks, and work out how far ahead it can be trusted?
+- decide whether a sequence model fits a problem, and name its main limitations?
+
+If any of these feels shaky, go back to that topic's **Try it together** steps, or ask the tutor below.
+:::
 
 **If you remember only a few things from this module:**
 

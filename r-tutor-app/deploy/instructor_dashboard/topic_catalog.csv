@@ -49,53 +49,58 @@
 "module-6-comparing-two-models",6,"Comparing two models",48
 "module-6-wrapping-up",6,"Wrapping up",49
 "module-7-extra-practice",7,"Extra Practice",50
-"module-8-welcome-to-machine-learning",8,"Welcome to machine learning",51
-"module-8-what-lm-actually-does",8,"What lm() actually does",52
-"module-8-yes-or-no-outcomes-logistic-regression",8,"Yes-or-no outcomes: logistic regression",53
-"module-8-many-predictors-lasso-and-ridge",8,"Many predictors: lasso and ridge",54
-"module-8-grouped-data-mixed-effects-models",8,"Grouped data: mixed-effects models",55
-"module-8-when-to-use-it-and-when-not",8,"When to use it, and when not",56
-"module-8-wrapping-up",8,"Wrapping up",57
-"module-9-decision-trees",9,"Decision trees",58
-"module-9-random-forests",9,"Random forests",59
-"module-9-gradient-boosting",9,"Gradient boosting",60
-"module-9-which-variables-matter",9,"Which variables matter?",61
-"module-9-when-to-use-it-and-when-not",9,"When to use it, and when not",62
-"module-9-wrapping-up",9,"Wrapping up",63
-"module-10-from-one-neuron-to-a-network",10,"From one neuron to a network",64
-"module-10-learning-means-walking-downhill",10,"Learning means walking downhill",65
-"module-10-getting-stuck-the-climbing-car",10,"Getting stuck: the climbing car",66
-"module-10-training-curves",10,"Training curves",67
-"module-10-when-to-use-it-and-when-not",10,"When to use it, and when not",68
-"module-10-wrapping-up",10,"Wrapping up",69
-"module-11-a-picture-is-a-table-of-numbers",11,"A picture is a table of numbers",70
-"module-11-learning-the-recipe",11,"Learning the recipe",71
-"module-11-looking-at-neighbors-convolution",11,"Looking at neighbors: convolution",72
-"module-11-cnns-u-net-and-yolo",11,"CNNs, U-Net and YOLO",73
-"module-11-making-new-images-diffusion",11,"Making new images: diffusion",74
-"module-11-when-to-use-it-and-when-not",11,"When to use it, and when not",75
-"module-11-wrapping-up",11,"Wrapping up",76
-"module-12-memory-the-leaky-bucket",12,"Memory: the leaky bucket",77
-"module-12-lstm-a-learned-bucket",12,"LSTM: a learned bucket",78
-"module-12-attention-and-transformers",12,"Attention and transformers",79
-"module-12-forecasting",12,"Forecasting",80
-"module-12-when-to-use-it-and-when-not",12,"When to use it, and when not",81
-"module-12-wrapping-up",12,"Wrapping up",82
-"module-13-embeddings-what-the-64-numbers-are",13,"Embeddings: what the 64 numbers are",83
-"module-13-seeing-64-dimensions-pca",13,"Seeing 64 dimensions: PCA",84
-"module-13-finding-groups-without-labels-k-means",13,"Finding groups without labels: k-means",85
-"module-13-change-over-time",13,"Change over time",86
-"module-13-when-to-use-it-and-when-not",13,"When to use it, and when not",87
-"module-13-wrapping-up",13,"Wrapping up",88
-"module-14-overfitting",14,"Overfitting",89
-"module-14-cross-validation",14,"Cross-validation",90
-"module-14-leakage",14,"Leakage",91
-"module-14-validating-across-space-and-time",14,"Validating across space and time",92
-"module-14-the-field-learning-loop",14,"The field-learning loop",93
-"module-14-wrapping-up",14,"Wrapping up",94
-"module-15-the-confusion-matrix",15,"The confusion matrix",95
-"module-15-precision-recall-and-the-cutoff",15,"Precision, recall and the cutoff",96
-"module-15-scores-vs.-probabilities",15,"Scores vs. probabilities",97
-"module-15-roc-curves-and-auc",15,"ROC curves and AUC",98
-"module-15-which-number-should-you-report",15,"Which number should you report?",99
-"module-15-wrapping-up",15,"Wrapping up",100
+"module-8-welcome-back",8,"Welcome back",51
+"module-8-three-kinds-of-machine-learning",8,"Three kinds of machine learning",52
+"module-8-what-lm-actually-does",8,"What lm() actually does",53
+"module-8-yes-or-no-outcomes-logistic-regression",8,"Yes-or-no outcomes: logistic regression",54
+"module-8-many-predictors-lasso-and-ridge",8,"Many predictors: lasso and ridge",55
+"module-8-grouped-data-mixed-effects-models",8,"Grouped data: mixed-effects models",56
+"module-8-when-to-use-it-and-when-not",8,"When to use it, and when not",57
+"module-8-wrapping-up",8,"Wrapping up",58
+"module-9-welcome-back",9,"Welcome back",59
+"module-9-decision-trees",9,"Decision trees",60
+"module-9-random-forests",9,"Random forests",61
+"module-9-gradient-boosting",9,"Gradient boosting",62
+"module-9-which-variables-matter",9,"Which variables matter?",63
+"module-9-when-to-use-it-and-when-not",9,"When to use it, and when not",64
+"module-9-wrapping-up",9,"Wrapping up",65
+"module-10-welcome-back",10,"Welcome back",66
+"module-10-from-one-neuron-to-a-network",10,"From one neuron to a network",67
+"module-10-learning-means-walking-downhill",10,"Learning means walking downhill",68
+"module-10-getting-stuck-the-climbing-car",10,"Getting stuck: the climbing car",69
+"module-10-training-curves",10,"Training curves",70
+"module-10-when-to-use-it-and-when-not",10,"When to use it, and when not",71
+"module-10-wrapping-up",10,"Wrapping up",72
+"module-11-welcome-back",11,"Welcome back",73
+"module-11-a-picture-is-a-table-of-numbers",11,"A picture is a table of numbers",74
+"module-11-learning-the-recipe",11,"Learning the recipe",75
+"module-11-looking-at-neighbors-convolution",11,"Looking at neighbors: convolution",76
+"module-11-finding-and-outlining-things-in-images",11,"Finding and outlining things in images",77
+"module-11-making-new-images-diffusion",11,"Making new images: diffusion",78
+"module-11-when-to-use-it-and-when-not",11,"When to use it, and when not",79
+"module-11-wrapping-up",11,"Wrapping up",80
+"module-12-welcome-back",12,"Welcome back",81
+"module-12-memory-the-leaky-bucket",12,"Memory: the leaky bucket",82
+"module-12-a-learned-bucket-lstm-networks",12,"A learned bucket: LSTM networks",83
+"module-12-attention-and-transformers",12,"Attention and transformers",84
+"module-12-forecasting",12,"Forecasting",85
+"module-12-when-to-use-it-and-when-not",12,"When to use it, and when not",86
+"module-12-wrapping-up",12,"Wrapping up",87
+"module-13-embeddings-what-the-64-numbers-are",13,"Embeddings: what the 64 numbers are",88
+"module-13-seeing-64-dimensions-pca",13,"Seeing 64 dimensions: PCA",89
+"module-13-finding-groups-without-labels-k-means",13,"Finding groups without labels: k-means",90
+"module-13-change-over-time",13,"Change over time",91
+"module-13-when-to-use-it-and-when-not",13,"When to use it, and when not",92
+"module-13-wrapping-up",13,"Wrapping up",93
+"module-14-overfitting",14,"Overfitting",94
+"module-14-cross-validation",14,"Cross-validation",95
+"module-14-leakage",14,"Leakage",96
+"module-14-validating-across-space-and-time",14,"Validating across space and time",97
+"module-14-the-field-learning-loop",14,"The field-learning loop",98
+"module-14-wrapping-up",14,"Wrapping up",99
+"module-15-the-confusion-matrix",15,"The confusion matrix",100
+"module-15-precision-recall-and-the-cutoff",15,"Precision, recall and the cutoff",101
+"module-15-scores-vs.-probabilities",15,"Scores vs. probabilities",102
+"module-15-roc-curves-and-auc",15,"ROC curves and AUC",103
+"module-15-which-number-should-you-report",15,"Which number should you report?",104
+"module-15-wrapping-up",15,"Wrapping up",105

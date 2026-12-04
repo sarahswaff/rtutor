@@ -19,10 +19,30 @@ read_catalog <- function(file) if (file.exists(file)) read.csv(file, stringsAsFa
 TOPIC_CATALOG <- read_catalog("topic_catalog.csv")
 QUIZ_CATALOG <- read_catalog("quiz_catalog.csv")
 
-# Two steps of the theme's blue: light for "attempted"/background marks,
-# dark for "passed"/foreground marks.
-COLOR_LIGHT <- "#a9d4f5"
-COLOR_DARK <- "#1f6fb2"
+# Course colors (the Mountain palette, the same one the course uses): Paper
+# page, Night text and navbar, teal for data, Archivo font. Two steps of teal
+# in charts: light (Mist) for "attempted"/background marks, dark (Deep teal)
+# for "passed"/foreground marks.
+DASH_THEME <- bs_theme(
+  version = 5, bg = "#FBF8EA", fg = "#1C2B2E", primary = "#237485", secondary = "#3E5357",
+  success = "#237485", info = "#5EA3AC", warning = "#F2A33A", danger = "#B83A2E",
+  base_font = font_google("Archivo")
+)
+COLOR_LIGHT <- "#A8D1CF"
+COLOR_DARK <- "#237485"
+COLOR_MUTED <- "#B9B5A0"
+COLOR_TEXT <- "#1C2B2E"
+COLOR_SOFT <- "#3E5357"
+
+dash_theme <- function() {
+  theme_minimal(base_size = 13) +
+    theme(
+      plot.background = element_rect(fill = "#FBF8EA", color = NA),
+      panel.grid.major = element_line(color = "#E4E2D2"),
+      text = element_text(color = COLOR_TEXT),
+      axis.text = element_text(color = COLOR_SOFT)
+    )
+}
 
 check_password <- function(attempt) {
   expected <- Sys.getenv("DASHBOARD_PASSWORD")
@@ -47,7 +67,7 @@ simple_table <- function(df, page_length = 25, selection = "none", ...) {
 }
 
 login_ui <- function(failed = FALSE) {
-  div(
+  page(theme = DASH_THEME, div(
     class = "d-flex justify-content-center align-items-center",
     style = "height: 80vh;",
     card(
@@ -59,13 +79,14 @@ login_ui <- function(failed = FALSE) {
         if (failed) div(class = "text-danger mt-2", "Incorrect password.")
       )
     )
-  )
+  ))
 }
 
 dashboard_ui <- function() {
   page_navbar(
     title = "R Tutor -- Instructor Dashboard",
-    theme = bs_theme(version = 5, bootswatch = "cerulean"),
+    theme = DASH_THEME,
+    navbar_options = navbar_options(bg = "#1C2B2E", theme = "dark"),
     header = if (DEMO_MODE) div(class = "alert alert-warning m-2 py-2", strong("Demo mode: "), "everything shown is synthetic data, not real students."),
 
     nav_panel(
@@ -256,12 +277,12 @@ server <- function(input, output, session) {
       geom_text(
         data = f[f$stalled_here > 0, ],
         aes(x = attempted, label = paste0("  ", stalled_here, " stopped here")),
-        hjust = 0, size = 3.5, color = "grey30"
+        hjust = 0, size = 3.5, color = COLOR_SOFT
       ) +
       scale_fill_manual(values = c(Attempted = COLOR_LIGHT, Passed = COLOR_DARK), name = NULL) +
       scale_x_continuous(expand = expansion(mult = c(0, 0.4))) +
       labs(x = "Students", y = NULL) +
-      theme_minimal(base_size = 13) +
+      dash_theme() +
       theme(legend.position = "top", panel.grid.major.y = element_blank(), panel.grid.minor = element_blank())
   })
 
@@ -427,11 +448,11 @@ server <- function(input, output, session) {
     qd$label <- factor(qd$label, levels = rev(qd$label))
     ggplot(qd, aes(x = students, y = label, fill = is_correct)) +
       geom_col(width = 0.6) +
-      geom_text(aes(label = sprintf("  %d (%s)", students, fmt_pct(pct))), hjust = 0, size = 3.8, color = "grey20") +
-      scale_fill_manual(values = c(`TRUE` = COLOR_DARK, `FALSE` = "grey70"), guide = "none") +
+      geom_text(aes(label = sprintf("  %d (%s)", students, fmt_pct(pct))), hjust = 0, size = 3.8, color = COLOR_TEXT) +
+      scale_fill_manual(values = c(`TRUE` = COLOR_DARK, `FALSE` = COLOR_MUTED), guide = "none") +
       scale_x_continuous(expand = expansion(mult = c(0, 0.3))) +
       labs(x = "Students (first answer)", y = NULL) +
-      theme_minimal(base_size = 13) +
+      dash_theme() +
       theme(panel.grid.major.y = element_blank(), panel.grid.minor = element_blank())
   })
 
@@ -445,7 +466,7 @@ server <- function(input, output, session) {
       geom_boxplot(outlier.shape = NA, fill = COLOR_LIGHT, color = COLOR_DARK, width = 0.55) +
       geom_jitter(width = 0.15, height = 0, size = 1.6, alpha = 0.5, color = COLOR_DARK) +
       labs(x = NULL, y = "Active minutes") +
-      theme_minimal(base_size = 13) +
+      dash_theme() +
       theme(panel.grid.major.x = element_blank(), panel.grid.minor = element_blank())
   })
 
@@ -455,7 +476,7 @@ server <- function(input, output, session) {
     ggplot(s, aes(x = active_minutes, y = exercises_passed)) +
       geom_point(size = 2.6, alpha = 0.7, color = COLOR_DARK) +
       labs(x = "Total active minutes", y = "Exercises passed") +
-      theme_minimal(base_size = 13) +
+      dash_theme() +
       theme(panel.grid.minor = element_blank())
   })
 
@@ -501,7 +522,7 @@ server <- function(input, output, session) {
     ggplot(cb, aes(x = n, y = help_category)) +
       geom_col(fill = COLOR_DARK, width = 0.6) +
       labs(x = "Student messages", y = NULL) +
-      theme_minimal(base_size = 13) +
+      dash_theme() +
       theme(panel.grid.major.y = element_blank(), panel.grid.minor = element_blank())
   })
 

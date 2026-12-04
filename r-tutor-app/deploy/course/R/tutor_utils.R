@@ -219,8 +219,22 @@ warm_up_exercise_renderer <- function() {
 #' return value of a plain (non context="server") chunk placed inside the
 #' module's first `##` topic (content before any `##` heading renders in
 #' the wrong place in learnr's layout).
+#'
+#' Colors are the course's Mountain palette (see lesson_styles_ui() for the
+#' named list). course.Rmd's YAML `theme:` repeats this same bs_theme() call
+#' inline, because the YAML is read before this file is sourced: change both
+#' together. Archivo is bundled by font_google() (local = TRUE), so students'
+#' browsers don't fetch it from Google.
+mountain_bs_theme <- function() {
+  bslib::bs_theme(
+    version = 5, bg = "#FBF8EA", fg = "#1C2B2E", primary = "#237485", secondary = "#3E5357",
+    success = "#237485", info = "#5EA3AC", warning = "#F2A33A", danger = "#B83A2E",
+    base_font = bslib::font_google("Archivo")
+  )
+}
+
 bs5_theme_dependencies <- function() {
-  htmltools::tagList(bslib::bs_theme_dependencies(bslib::bs_theme(version = 5, bootswatch = "cerulean")))
+  htmltools::tagList(bslib::bs_theme_dependencies(mountain_bs_theme()))
 }
 
 #' Active-time tracking, for the instructor dashboard. The browser counts a
@@ -570,7 +584,7 @@ quiz_question_server <- function(input, output, session, input_id, feedback, mod
     if (isTRUE(info$correct)) gate_complete(session, input_id)
 
     output[[paste0(input_id, "_feedback")]] <- shiny::renderUI({
-      cls <- if (isTRUE(info$correct)) "alert alert-success" else "alert alert-danger"
+      cls <- if (isTRUE(info$correct)) "alert alert-success" else "alert alert-warning"
       htmltools::tags$div(class = cls, info$message)
     })
   })
@@ -654,7 +668,7 @@ exercise_server <- function(input, output, session, id, exercise_key, accordion_
           })
         },
         htmltools::tags$div(
-          class = if (eval_result$passed) "alert alert-success" else "alert alert-danger",
+          class = if (eval_result$passed) "alert alert-success" else if (is_error) "alert alert-danger" else "alert alert-warning",
           eval_result$message
         ),
         if (unlocked_by_attempts) {
@@ -984,7 +998,7 @@ module_practice_server <- function(input, output, session, id, generators_by_mod
           })
         },
         htmltools::tags$div(
-          class = if (eval_result$passed) "alert alert-success" else "alert alert-danger",
+          class = if (eval_result$passed) "alert alert-success" else if (is_error) "alert alert-danger" else "alert alert-warning",
           eval_result$message
         )
       )
@@ -1258,7 +1272,7 @@ sketch_exercise_server <- function(input, output, session, id, exercise_key, acc
 
     output[[paste0(id, "_feedback")]] <- shiny::renderUI({
       htmltools::tagList(
-        htmltools::tags$div(class = if (isTRUE(res$passed)) "alert alert-success" else "alert alert-danger", res$message),
+        htmltools::tags$div(class = if (isTRUE(res$passed)) "alert alert-success" else "alert alert-warning", res$message),
         if (unlocked_by_attempts) {
           htmltools::tags$div(
             class = "alert alert-info",
@@ -1335,11 +1349,11 @@ module_tutor_panel_ui <- function(accordion_id, chat_id) {
 module_sidebar_ui <- function(titles) {
   htmltools::tagList(
     htmltools::tags$style(htmltools::HTML("
-#tutorial-topic li.module-group-header { cursor: pointer; font-weight: 600; padding: 8px 10px 8px 4px; margin-top: 4px; border-top: 1px solid #e5e5e5; list-style: none; display: flex; gap: 6px; align-items: baseline; user-select: none; }
-#tutorial-topic li.module-group-header:hover { background: #f2f6fa; }
-#tutorial-topic li.module-group-header .module-caret { display: inline-block; width: 0.9em; text-align: center; font-size: 1.3em; line-height: 1; transition: transform 0.15s; color: #888; }
+#tutorial-topic li.module-group-header { cursor: pointer; font-weight: 600; padding: 8px 10px 8px 4px; margin-top: 4px; border-top: 1px solid #3A5155; list-style: none; display: flex; gap: 6px; align-items: baseline; user-select: none; }
+#tutorial-topic li.module-group-header:hover { background: #253A3E; }
+#tutorial-topic li.module-group-header .module-caret { display: inline-block; width: 0.9em; text-align: center; font-size: 1.3em; line-height: 1; transition: transform 0.15s; color: #A8D1CF !important; }
 #tutorial-topic li.module-group-header.open .module-caret { transform: rotate(90deg); }
-#tutorial-topic li.module-group-header.has-current { color: #1a6fb0; }
+#tutorial-topic li.module-group-header.has-current, #tutorial-topic li.module-group-header.has-current * { color: #F2A33A !important; }
 #tutorial-topic li.module-group-item { padding-left: 14px; }
 #tutorial-topic li.module-group-item.module-collapsed { display: none !important; }
 ")),
@@ -1445,30 +1459,59 @@ module_sidebar_ui <- function(titles) {
 lesson_styles_ui <- function() {
   htmltools::tagList(
     htmltools::tags$style(htmltools::HTML("
-.lesson-goal { border-left: 4px solid #2e7d32; background: #eef7ee; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
-.worked-example { border-left: 4px solid #2166ac; background: #f3f7fb; padding: 10px 16px 4px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
+/* Mountain palette. Night #1C2B2E, Cream #F4EDC4, Haze #E4E2D2, Soft #3E5357,
+   Mist #A8D1CF, Ridge #5EA3AC, Deep teal #237485, Sun #F2A33A, Alarm red #B83A2E,
+   Paper #FBF8EA (page), Pale #CFE3DF. Teal carries the content, Sun is the one
+   accent (and means 'not yet'), red is only for real R errors. Never Mist, Ridge
+   or Sun text on a light background. */
+body, .topicsContainer, .topics, .modal-content { background: #FBF8EA !important; color: #1C2B2E; }
+pre, code, textarea, .guided-step .gs-row input[type=text] { font-family: SFMono-Regular, Menlo, Consolas, monospace; }
+#tutorial-topic { background: #1C2B2E; border-radius: 0 0 6px 6px; padding: 10px 10px 16px 10px; }
+#tutorial-topic li { background: transparent !important; }
+#tutorial-topic, #tutorial-topic * { color: #F4EDC4; }
+#tutorial-topic .tutorialTitle { color: #F4EDC4 !important; font-weight: 700; padding-bottom: 44px;
+  background: no-repeat left bottom / 100% 40px url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'><circle cx='238' cy='14' r='8' fill='%23F2A33A'/><path d='M0 30 L40 14 L80 26 L130 8 L180 24 L230 12 L300 28 L300 40 L0 40Z' fill='%23A8D1CF'/><path d='M0 34 L50 22 L100 32 L150 18 L210 32 L260 22 L300 34 L300 40 L0 40Z' fill='%235EA3AC'/><path d='M0 38 L60 30 L120 37 L180 28 L240 37 L300 31 L300 40 L0 40Z' fill='%23237485'/></svg>\"); }
+#tutorial-topic li.topic a { color: #A8D1CF !important; line-height: 1.35; padding: 7px 10px !important; }
+#tutorial-topic li.topic a:hover { background: #253A3E !important; }
+#tutorial-topic li.current > a { color: #1C2B2E !important; background: #A8D1CF !important; border-radius: 4px; font-weight: 600; }
+.topics h2, .topics h4 { color: #1C2B2E; font-weight: 700; }
+.topics h3 { color: #237485; font-weight: 700; }
+.topics a { color: #237485; }
+.btn-primary, .btn-primary:focus { background: #237485 !important; border-color: #237485 !important; color: #F4EDC4 !important; }
+.btn-primary:hover { background: #1C2B2E !important; border-color: #1C2B2E !important; }
+.btn-default:not(.btn-primary), .btn-secondary, .topicActions .btn:not(.btn-primary) { background: #E4E2D2 !important; border: 1px solid #3E5357 !important; color: #1C2B2E !important; }
+input[type=radio], input[type=checkbox] { accent-color: #237485; }
+.alert-success { background: #CFE3DF !important; border: 1px solid #5EA3AC !important; border-left: 5px solid #237485 !important; color: #1C2B2E !important; }
+.alert-warning, .alert-info { background: #FBEBD2 !important; border: 1px solid #F2A33A !important; border-left: 5px solid #F2A33A !important; color: #1C2B2E !important; }
+.alert-danger { background: #F6DCD8 !important; border: 1px solid #B83A2E !important; border-left: 5px solid #B83A2E !important; color: #1C2B2E !important; }
+.topics pre { background: #FFFFFF; border: 1px solid #E4E2D2; }
+.topics :not(pre) > code { background: #E4E2D2; color: #1C2B2E; padding: 1px 4px; border-radius: 3px; }
+.accordion-button, .accordion-item { background: #E4E2D2 !important; color: #1C2B2E !important; }
+.accordion-button:not(.collapsed) { background: #CFE3DF !important; }
+.lesson-goal { border-left: 5px solid #237485; background: #F4EDC4; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
+.worked-example { border-left: 5px solid #1C2B2E; background: #FFFFFF; box-shadow: 0 0 0 1px #E4E2D2; padding: 10px 16px 4px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
 .worked-example table { background: white; }
-.guided-steps { border-left: 4px solid #b35806; background: #fdf6ee; padding: 10px 16px 2px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
+.guided-steps { border-left: 5px solid #F2A33A; background: #F4EDC4; padding: 10px 16px 2px 16px; margin: 14px 0 18px 0; border-radius: 4px; }
 .guided-step { margin: 0 0 16px 0; }
-.guided-step .gs-num { font-weight: bold; color: #8c4a06; font-size: 0.9em; }
+.guided-step .gs-num { font-weight: bold; color: #3E5357; font-size: 0.9em; }
 .guided-step pre.gs-code { background: white; margin: 6px 0; }
-.guided-step .gs-blank { background: #ffe08a; padding: 0 4px; font-weight: bold; }
+.guided-step .gs-blank { background: #F2A33A; color: #1C2B2E; padding: 0 4px; font-weight: bold; }
 .guided-step .gs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .guided-step .gs-row .form-group { margin: 0; }
-.guided-step .gs-row input[type=text] { font-family: monospace; width: 280px; }
+.guided-step .gs-row input[type=text] { width: 280px; }
 .guided-step .alert { margin: 8px 0 0 0; padding: 6px 12px; }
 .guided-step pre.gs-out { margin: 6px 0 0 0; background: white; }
 .hl-table { border-collapse: collapse; margin: 6px 0 4px 0; font-size: 0.9em; background: white; }
 .hl-table th, .hl-table td { border: 1px solid #ccc; padding: 2px 8px; }
-.hl-table .hl-keep { background: #dbeaf7; font-weight: 600; }
-.hl-table .hl-drop { color: #999; text-decoration: line-through; }
-.hl-caption { font-size: 0.85em; color: #555; margin: 0 0 14px 0; }
-.hl-table tr.hl-g1 td { background: #dbeaf7; }
-.hl-table tr.hl-g2 td { background: #fde3c8; }
-.hl-table tr.hl-gstart td { border-top: 3px solid #333; }
-.lesson-recap { border-left: 4px solid #6a51a3; background: #f4f2f9; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
+.hl-table .hl-keep { background: #A8D1CF; font-weight: 600; }
+.hl-table .hl-drop { color: #767676; text-decoration: line-through; }
+.hl-caption { font-size: 0.85em; color: #3E5357; margin: 0 0 14px 0; }
+.hl-table tr.hl-g1 td { background: #A8D1CF; }
+.hl-table tr.hl-g2 td { background: #E4E2D2; }
+.hl-table tr.hl-gstart td { border-top: 3px solid #1C2B2E; }
+.lesson-recap { border-left: 5px solid #5EA3AC; background: #E4E2D2; padding: 8px 14px 2px 14px; margin: 6px 0 16px 0; border-radius: 4px; }
 .pane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 560px; margin: 8px 0 14px 0; }
-.pane-grid > div { border: 2px solid #8a8a8a; border-radius: 4px; padding: 8px 10px; background: white; min-height: 4.5em; }
+.pane-grid > div { border: 2px solid #3E5357; border-radius: 4px; padding: 8px 10px; background: white; min-height: 4.5em; }
 ")),
     htmltools::tags$script(htmltools::HTML("
 (function() {

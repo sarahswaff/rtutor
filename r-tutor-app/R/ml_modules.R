@@ -15,27 +15,42 @@
 
 library(ggplot2)
 
-ML_KUDZU <- "#1b7837"
-ML_NOT <- "#c2741b"
-ML_BLUE <- "#2166ac"
-ML_RED <- "#b2182b"
-ML_GRAY <- "#888888"
-ML_PURPLE <- "#6a3d9a"
+# Course colors (the Mountain palette). Teal carries the data, Night is the
+# second series, Sun marks what the student placed (their line, clicks,
+# sketch) or the one thing to look at. Alarm red only marks a real problem
+# (a leak between training and test pixels). Text on plots says these
+# names ("teal", "dark", "orange"), so reword it if a role changes.
+ML_DATA <- "#237485"      # Deep teal: main series
+ML_DATA2 <- "#1C2B2E"     # Night: second series, text
+ML_MARK <- "#F2A33A"      # Sun: the student's marks, "look here"
+ML_SUN_DARK <- "#B8650C"  # a third category when one is needed
+ML_RIDGE <- "#5EA3AC"
+ML_MIST <- "#A8D1CF"
+ML_PALE <- "#CFE3DF"
+ML_HAZE <- "#E4E2D2"
+ML_HAZE_DARK <- "#B9B5A0"
+ML_SOFT <- "#3E5357"      # secondary text, guide lines, arrows
+ML_PAPER <- "#FBF8EA"     # page background
+ML_ALARM <- "#B83A2E"
+ML_KUDZU <- ML_DATA
+ML_NOT <- ML_DATA2
+ML_CATS <- c(ML_DATA, ML_SUN_DARK, ML_DATA2, ML_RIDGE, ML_MARK)  # categories with no other meaning
 ML_TIMES <- "×"
 
 ml_theme <- function(base_size = 13) {
   theme_minimal(base_size = base_size) +
     theme(
-      panel.grid.minor = element_blank(),
-      plot.title = element_text(face = "bold"),
-      plot.subtitle = element_text(color = "#333333"),
+      panel.grid.minor = element_blank(), panel.grid.major = element_line(color = ML_HAZE),
+      plot.background = element_rect(fill = ML_PAPER, color = NA),
+      plot.title = element_text(face = "bold", color = ML_DATA2), axis.text = element_text(color = ML_SOFT),
+      plot.subtitle = element_text(color = ML_SOFT),
       legend.position = "bottom"
     )
 }
 
 ml_blank_theme <- function(base_size = 13) {
   theme_void(base_size = base_size) +
-    theme(plot.title = element_text(face = "bold"), plot.subtitle = element_text(color = "#333333"), legend.position = "bottom")
+    theme(plot.title = element_text(face = "bold", color = ML_DATA2), plot.subtitle = element_text(color = ML_SOFT), plot.background = element_rect(fill = ML_PAPER, color = NA), legend.position = "bottom")
 }
 
 ml_pass <- function(message, summary = NULL) list(passed = TRUE, message = message, summary = summary)
@@ -51,7 +66,7 @@ ml_rows_off <- function(values, targets, tol) which(is.na(values) | abs(values -
 ml_class_label <- function(v) ifelse(v == 1, "Kudzu", "Not kudzu")
 
 # Draws a straight line through two clicked points (or a vertical line).
-ml_line_layer <- function(p, color = ML_BLUE, linetype = "solid") {
+ml_line_layer <- function(p, color = ML_MARK, linetype = "solid") {
   if (nrow(p) < 2) return(NULL)
   dx <- p$x[2] - p$x[1]
   if (abs(dx) < 1e-9) return(geom_vline(xintercept = p$x[1], color = color, linetype = linetype, linewidth = 1))
@@ -117,11 +132,11 @@ ml_line_render <- function(st) {
         xmin = ifelse(left, ML_LINE$x - r, ML_LINE$x), xmax = ifelse(left, ML_LINE$x, ML_LINE$x + r),
         ymin = pmin(ML_LINE$y, pred), ymax = pmax(ML_LINE$y, pred)
       )
-      g <- g + geom_rect(data = sq, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), inherit.aes = FALSE, fill = ML_RED, alpha = 0.22, color = ML_RED)
+      g <- g + geom_rect(data = sq, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), inherit.aes = FALSE, fill = ML_RIDGE, alpha = 0.3, color = ML_RIDGE)
     }
-    g <- g + geom_abline(intercept = ln$a, slope = ln$b, color = ML_BLUE, linewidth = 1.1)
+    g <- g + geom_abline(intercept = ln$a, slope = ln$b, color = ML_MARK, linewidth = 1.1)
     subtitle <- sprintf("Your line: prediction = %.2f + %.2f %s x", ln$a, ln$b, ML_TIMES)
-    if (isTRUE(st$revealed)) subtitle <- paste0(subtitle, sprintf("\nTotal area of the red squares = %.2f", sum((ML_LINE$y - pred)^2)))
+    if (isTRUE(st$revealed)) subtitle <- paste0(subtitle, sprintf("\nTotal area of the teal squares = %.2f", sum((ML_LINE$y - pred)^2)))
   } else if (nrow(st$points) >= 2) {
     subtitle <- "Your two points need different x positions -- click again."
   }
@@ -130,7 +145,7 @@ ml_line_render <- function(st) {
     subtitle <- paste0(subtitle, sprintf("\nDashed: lm()'s line, total %.2f", ML_LINE_BEST_SSE))
   }
   g + geom_point(size = 3) +
-    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_BLUE) +
+    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_MARK) +
     labs(subtitle = subtitle, x = "x (for example, rainfall)", y = "y (for example, flow)")
 }
 
@@ -169,7 +184,7 @@ ml_line_check <- function(st) {
   sse <- sum((ML_LINE$y - pred)^2)
   if (sse > ML_LINE_PASS_RATIO * ML_LINE_BEST_SSE) {
     return(ml_fail(sprintf(
-      "Your table is right, and your line's total is %.2f. A line with a clearly smaller total exists. The red squares on the plot show each miss squared -- which ones are biggest? Move your line to shrink them (click two new spots), then update the table.",
+      "Your table is right, and your line's total is %.2f. A line with a clearly smaller total exists. The teal squares on the plot show each miss squared -- which ones are biggest? Move your line to shrink them (click two new spots), then update the table.",
       sse
     ), summary))
   }
@@ -221,11 +236,11 @@ ml_logit_render <- function(st) {
   g <- g + ml_line_layer(st$points) +
     geom_point(aes(color = class, shape = class), size = 3.5) +
     geom_text(data = ML_LOGIT, aes(label = pixel), nudge_x = 0.13, nudge_y = 0.18, fontface = "bold") +
-    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_BLUE, inherit.aes = FALSE) +
+    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_MARK, inherit.aes = FALSE) +
     scale_color_manual(values = c(Kudzu = ML_KUDZU, `Not kudzu` = ML_NOT)) +
     coord_cartesian(xlim = c(0, 3.5), ylim = c(0, 5), expand = FALSE) +
     labs(x = "band 1", y = "band 2", color = NULL, shape = NULL,
-         subtitle = if (nrow(st$points) < 2) "Click two spots on the boundary to draw it." else "Your boundary (blue). Click again to move it.") +
+         subtitle = if (nrow(st$points) < 2) "Click two spots on the boundary to draw it." else "Your boundary (orange). Click again to move it.") +
     ml_theme()
   g
 }
@@ -281,7 +296,7 @@ ML_SPECS$logistic <- list(
 # --- Module 8 visuals ------------------------------------------------------
 ml_viz_line_parts <- function() {
   ggplot() +
-    geom_abline(intercept = 1, slope = 0.5, color = ML_BLUE, linewidth = 1.2) +
+    geom_abline(intercept = 1, slope = 0.5, color = ML_DATA, linewidth = 1.2) +
     geom_point(aes(x = 0, y = 1), size = 3) +
     annotate("label", x = 0.25, y = 1.55, label = "intercept = 1\n(prediction when x = 0)", hjust = 0, size = 3.6) +
     annotate("segment", x = 4, xend = 6, y = 3, yend = 3, linetype = "dashed") +
@@ -303,7 +318,7 @@ ml_viz_outlier <- function() {
   d <- rbind(cbind(d1, panel = "Original data"), cbind(d2, panel = "One point moved way up"))
   lines <- data.frame(panel = c("Original data", "One point moved way up"), a = c(f1[1], f2[1]), b = c(f1[2], f2[2]))
   ggplot(d, aes(x, y)) +
-    geom_abline(data = lines, aes(intercept = a, slope = b), color = ML_BLUE, linewidth = 1) +
+    geom_abline(data = lines, aes(intercept = a, slope = b), color = ML_DATA, linewidth = 1) +
     geom_point(size = 2.5) +
     facet_wrap(~panel) +
     labs(title = "One unusual point can drag the whole line", subtitle = sprintf("Slope goes from %.1f to %.1f. Squaring makes that one big miss count enormously.", f1[2], f2[2])) +
@@ -315,8 +330,8 @@ ml_viz_bowl <- function() {
   a <- coef(ML_LINE_FIT)[1]
   sse <- sapply(slopes, function(b) sum((ML_LINE$y - (a + b * ML_LINE$x))^2))
   ggplot(data.frame(slope = slopes, sse = sse), aes(slope, sse)) +
-    geom_line(linewidth = 1.1, color = ML_BLUE) +
-    annotate("point", x = coef(ML_LINE_FIT)[2], y = ML_LINE_BEST_SSE, size = 3, color = ML_RED) +
+    geom_line(linewidth = 1.1, color = ML_DATA) +
+    annotate("point", x = coef(ML_LINE_FIT)[2], y = ML_LINE_BEST_SSE, shape = 21, size = 3.5, fill = ML_MARK, color = ML_DATA2) +
     annotate("text", x = coef(ML_LINE_FIT)[2], y = ML_LINE_BEST_SSE + 12, label = "one lowest point:\nlm()'s answer", size = 3.6) +
     labs(title = "Total squared miss, for every slope", subtitle = "A single smooth bowl. There are no side valleys, so the best line is always found.", x = "slope", y = "total of squared misses") +
     ml_theme()
@@ -326,9 +341,9 @@ ml_viz_neuron <- function() {
   nodes <- data.frame(x = c(0, 0, 0, 2, 3.6), y = c(2, 1, 0, 1, 1), label = c("rain today", "rain yesterday", "temperature", "add up\n(+ intercept)", "prediction"))
   edges <- data.frame(x = c(0, 0, 0, 2), y = c(2, 1, 0, 1), xend = c(2, 2, 2, 3.6), yend = c(1, 1, 1, 1))
   ggplot() +
-    geom_segment(data = edges, aes(x = x, y = y, xend = xend, yend = yend), arrow = arrow(length = unit(0.2, "cm")), color = ML_GRAY) +
+    geom_segment(data = edges, aes(x = x, y = y, xend = xend, yend = yend), arrow = arrow(length = unit(0.2, "cm")), color = ML_SOFT) +
     geom_label(data = nodes, aes(x, y, label = label), size = 3.6) +
-    annotate("text", x = c(1, 1, 1), y = c(1.62, 1.12, 0.38), label = c(paste(ML_TIMES, "weight 1"), paste(ML_TIMES, "weight 2"), paste(ML_TIMES, "weight 3")), size = 3.3, color = ML_BLUE) +
+    annotate("text", x = c(1, 1, 1), y = c(1.62, 1.12, 0.38), label = c(paste(ML_TIMES, "weight 1"), paste(ML_TIMES, "weight 2"), paste(ML_TIMES, "weight 3")), size = 3.3, color = ML_DATA) +
     coord_cartesian(xlim = c(-0.6, 4.2), ylim = c(-0.4, 2.4)) +
     labs(title = "A linear model, drawn as a diagram", subtitle = "Each input is multiplied by its weight, and the results are added. Keep this picture -- a neural network is many of these.") +
     ml_blank_theme()
@@ -355,8 +370,8 @@ ml_viz_small_net <- function(inputs, w_hidden, w_out, title = NULL) {
   e$lx <- e$x + frac * (e$xend - e$x)
   e$ly <- e$y + frac * (e$yend - e$y)
   ggplot() +
-    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_GRAY, arrow = arrow(length = unit(0.18, "cm"))) +
-    geom_label(data = e, aes(x = lx, y = ly, label = paste0("w = ", w)), size = 3.4, color = ML_BLUE, fill = "white", linewidth = 0, label.padding = unit(0.12, "lines")) +
+    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_SOFT, arrow = arrow(length = unit(0.18, "cm"))) +
+    geom_label(data = e, aes(x = lx, y = ly, label = paste0("w = ", w)), size = 3.4, color = ML_DATA, fill = "white", linewidth = 0, label.padding = unit(0.12, "lines")) +
     geom_point(data = n, aes(x, y), shape = 21, size = 20, fill = "white", color = "black") +
     geom_text(data = n, aes(x, y, label = label), size = 3.5) +
     annotate("text", x = c(0, 1.6, 3.2), y = 2.75, label = c("Inputs", "Hidden layer (ReLU)", "Output"), fontface = "bold", size = 4) +
@@ -435,12 +450,12 @@ ml_viz_downhill <- function() {
   tangent$loss <- 16 - 8 * (tangent$w - 1)
   ggplot(d, aes(w, loss)) +
     geom_line(linewidth = 1.1) +
-    geom_line(data = tangent, color = ML_RED, linewidth = 1, linetype = "dashed") +
-    annotate("point", x = 1, y = 16, size = 3.5, color = ML_RED) +
-    annotate("segment", x = 1.2, y = 9, xend = 3.2, yend = 9, color = ML_BLUE, linewidth = 1, arrow = arrow(length = unit(0.25, "cm"))) +
-    annotate("text", x = 1.35, y = 21.5, label = "slope here is negative\n(the loss goes down to the right)", hjust = 0, size = 3.5, color = ML_RED) +
-    annotate("text", x = 3.4, y = 9, label = "so the step moves\nthe weight right,\ntoward the bottom", hjust = 0, size = 3.5, color = ML_BLUE) +
-    annotate("point", x = 5, y = 0, shape = 24, size = 3.5, fill = "gold") +
+    geom_line(data = tangent, color = ML_DATA2, linewidth = 1, linetype = "dashed") +
+    annotate("point", x = 1, y = 16, size = 3.5, color = ML_DATA2) +
+    annotate("segment", x = 1.2, y = 9, xend = 3.2, yend = 9, color = ML_DATA, linewidth = 1, arrow = arrow(length = unit(0.25, "cm"))) +
+    annotate("text", x = 1.35, y = 21.5, label = "slope here is negative\n(the loss goes down to the right)", hjust = 0, size = 3.5, color = ML_DATA2) +
+    annotate("text", x = 3.4, y = 9, label = "so the step moves\nthe weight right,\ntoward the bottom", hjust = 0, size = 3.5, color = ML_DATA) +
+    annotate("point", x = 5, y = 0, shape = 24, size = 3.5, fill = ML_MARK) +
     annotate("text", x = 5, y = 2.6, label = "bottom:\nlowest loss", vjust = 0, size = 3.5) +
     coord_cartesian(ylim = c(0, 25)) +
     labs(title = "One step downhill", subtitle = "Loss = (weight - 5)², starting at weight 1", x = "weight", y = "loss") +
@@ -448,7 +463,7 @@ ml_viz_downhill <- function() {
 }
 
 # The climbing car: steps are answered by moving the sliders above them.
-ML_CAR_CHOICES <- c("It reached the top (the gold triangle)" = "top", "It stopped on a side hill" = "side")
+ML_CAR_CHOICES <- c("It reached the top (the orange triangle)" = "top", "It stopped on a side hill" = "side")
 ML_GUIDED$car <- list(
   list(type = "choice", answer = "top", choices = ML_CAR_CHOICES,
        prompt = "Set the **starting position to 6** and the **step size to 1**. Where does the car end up?",
@@ -456,7 +471,7 @@ ML_GUIDED$car <- list(
        success = "Right. From 6, with steps of 1, every step is uphill until the top."),
   list(type = "choice", answer = "side", choices = ML_CAR_CHOICES,
        prompt = "Now set the **starting position to 2** and the **step size to 0.5**. Where does it end up this time?",
-       hint = "Move both sliders, then read the plot's title. Compare where the car is to the gold triangle.",
+       hint = "Move both sliders, then read the plot's title. Compare where the car is to the orange triangle.",
        success = "Right. Starting at 2, the car climbs the small hill near 3, then stops: one step either way is downhill."),
   list(type = "choice", answer = "top", choices = ML_CAR_CHOICES,
        prompt = "Keep the start at 2, and make the **step size 1.5**. What happens?",
@@ -475,17 +490,17 @@ ML_GUIDED$car <- list(
 # Training curves: read off the plot above the steps (ml_viz_training_curves()).
 ML_GUIDED$curves <- list(
   list(type = "choice", answer = "falls", choices = c("It keeps falling" = "falls", "It falls, then rises" = "rises", "It stays flat" = "flat"),
-       prompt = "Follow the **blue** line (training data) from left to right. What does it do?",
-       hint = "Look only at the blue line. Is it ever going up?",
+       prompt = "Follow the **teal** line (training data) from left to right. What does it do?",
+       hint = "Look only at the teal line. Is it ever going up?",
        success = "Right. The more the network trains, the better it fits the data it's learning from."),
   list(type = "choice", answer = "rises", choices = c("It keeps falling" = "falls", "It falls, then rises" = "rises", "It stays flat" = "flat"),
-       prompt = "Now follow the **red** line (validation data, which the network never learns from). What does it do?",
-       hint = "Look only at the red line, all the way to the right edge.",
+       prompt = "Now follow the **dark** line (validation data, which the network never learns from). What does it do?",
+       hint = "Look only at the dark line, all the way to the right edge.",
        success = "Right. After a while, the network starts memorizing the training data, and it gets worse on new data."),
   list(type = "number", answer = 22, tol = 4,
-       prompt = "At about which **epoch** (training round) is the red validation error lowest?",
-       hint = "Find the lowest point of the red line, then read straight down to the x-axis.",
-       success = "Right, around epoch 22. After that, the red line climbs while the blue one keeps falling."),
+       prompt = "At about which **epoch** (training round) is the dark validation error lowest?",
+       hint = "Find the lowest point of the dark line, then read straight down to the x-axis.",
+       success = "Right, around epoch 22. After that, the dark line climbs while the teal one keeps falling."),
   list(type = "choice", answer = "e22", choices = c("The weights from epoch 60, the last one" = "e60", "The weights from epoch 22" = "e22", "The weights from epoch 1" = "e1"),
        prompt = "Training ran for 60 epochs. Which weights should you keep?",
        hint = "Which epoch did best on the data the network never learned from?",
@@ -543,8 +558,9 @@ ml_viz_lasso <- function() {
   path <- ml_lasso_path(X, flow, lambdas)
   d <- data.frame(penalty = rep(lambdas, ncol(path)), weight = as.vector(path), predictor = rep(colnames(path), each = length(lambdas)))
   ggplot(d, aes(penalty, weight, color = predictor)) +
-    geom_hline(yintercept = 0, color = ML_GRAY) +
+    geom_hline(yintercept = 0, color = ML_SOFT) +
     geom_line(linewidth = 1.1) +
+    scale_color_manual(values = ML_CATS) +
     labs(title = "Lasso: turning up the penalty", subtitle = "As the penalty grows, weak predictors' weights hit exactly 0 and drop out.\nThe strongest predictor lasts longest.", x = "penalty strength", y = "weight (on a standardized scale)", color = NULL) +
     ml_theme()
 }
@@ -559,6 +575,7 @@ ml_viz_mixed <- function() {
   ggplot(d, aes(rain, flow, color = site)) +
     geom_point(size = 2.3) +
     geom_smooth(method = "lm", formula = y ~ x, se = FALSE, fullrange = TRUE) +
+    scale_color_manual(values = ML_CATS) +
     labs(title = "Grouped data: four gauges", subtitle = "Each gauge has its own baseline, but the effect of rain is similar.\nA mixed-effects model estimates the shared effect and each group's offset.", x = "rainfall", y = "flow", color = NULL) +
     ml_theme()
 }
@@ -705,14 +722,14 @@ ml_tree_render <- function(st) {
   g <- ggplot(d, aes(summer, winter))
   if (nrow(st$points) > 0 && !is.null(st$choice)) {
     v <- if (st$choice == "summer") st$points$x[1] else st$points$y[1]
-    g <- g + if (st$choice == "summer") geom_vline(xintercept = v, color = ML_BLUE, linewidth = 1.2) else geom_hline(yintercept = v, color = ML_BLUE, linewidth = 1.2)
+    g <- g + if (st$choice == "summer") geom_vline(xintercept = v, color = ML_MARK, linewidth = 1.2) else geom_hline(yintercept = v, color = ML_MARK, linewidth = 1.2)
   }
   if (isTRUE(st$passed)) {
     g <- g + annotate("segment", x = 0.55, xend = 1, y = 0.6, yend = 0.6, linetype = "dashed") +
       annotate("text", x = 0.97, y = 0.63, label = "second split", hjust = 1, size = 3.5)
   }
   g + geom_point(aes(color = class, shape = class), size = 3.8) +
-    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_BLUE) +
+    geom_point(data = st$points, aes(x, y), shape = 4, size = 4, stroke = 1.3, color = ML_MARK) +
     scale_color_manual(values = c(Kudzu = ML_KUDZU, `Not kudzu` = ML_NOT)) +
     coord_cartesian(xlim = c(0, 1), ylim = c(0, 1), expand = FALSE) +
     labs(x = "summer greenness", y = "winter greenness", color = NULL, shape = NULL,
@@ -795,11 +812,11 @@ ml_forest_render <- function(st) {
   picked <- ML_FOREST_LEAVES[st$selected, , drop = FALSE]
   n$fill <- ifelse(!n$leaf, "question", ifelse(n$label == "Kudzu", "Kudzu", "Not kudzu"))
   ggplot() +
-    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_GRAY) +
-    geom_text(data = e, aes(x = (x + xend) / 2, y = (y + yend) / 2, label = answer), size = 3.2, color = ML_GRAY, nudge_y = 0.08) +
-    geom_point(data = picked, aes(x, y), shape = 21, size = 15, fill = "#ffe680", color = "#d4a000", stroke = 1.2) +
+    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_SOFT) +
+    geom_text(data = e, aes(x = (x + xend) / 2, y = (y + yend) / 2, label = answer), size = 3.2, color = ML_SOFT, nudge_y = 0.08) +
+    geom_point(data = picked, aes(x, y), shape = 21, size = 15, fill = ML_MARK, color = ML_DATA2, stroke = 1.2) +
     geom_label(data = n, aes(x, y, label = label, fill = fill), size = 3.3, linewidth = 0.2, show.legend = FALSE) +
-    scale_fill_manual(values = c(question = "white", Kudzu = "#d9f0d3", `Not kudzu` = "#fde0c5")) +
+    scale_fill_manual(values = c(question = "white", Kudzu = ML_PALE, `Not kudzu` = ML_HAZE)) +
     annotate("text", x = c(1.2, 5.5, 9.9), y = 3.45, label = c("Tree 1", "Tree 2", "Tree 3"), fontface = "bold", size = 4.2) +
     coord_cartesian(xlim = c(-0.7, 11.8), ylim = c(0.6, 3.6)) +
     labs(subtitle = "Click the leaf where pixel P ends up in each tree (click again to unselect).") +
@@ -880,8 +897,8 @@ ml_viz_boosting <- function() {
   d <- do.call(rbind, out)
   d$stage <- factor(d$stage, levels = unique(d$stage))
   ggplot(d, aes(x, y)) +
-    geom_point(color = ML_GRAY, size = 1.5) +
-    geom_step(aes(y = pred), color = ML_RED, linewidth = 1) +
+    geom_point(color = ML_SOFT, size = 1.5) +
+    geom_step(aes(y = pred), color = ML_DATA, linewidth = 1) +
     facet_wrap(~stage) +
     labs(title = "Boosting: each new tree fixes what's still wrong", subtitle = "Tree 2 is fit to tree 1's leftover misses, tree 3 to what's left after that, and so on.", x = "input", y = "outcome") +
     ml_theme()
@@ -890,7 +907,7 @@ ml_viz_boosting <- function() {
 ml_viz_importance <- function() {
   d <- data.frame(variable = c("summer greenness", "winter greenness", "elevation", "distance to road", "slope"), drop = c(0.21, 0.18, 0.04, 0.03, 0.01))
   ggplot(d, aes(drop, reorder(variable, drop))) +
-    geom_col(fill = ML_BLUE, width = 0.6) +
+    geom_col(fill = ML_DATA, width = 0.6) +
     labs(title = "Variable importance by shuffling", subtitle = "Shuffle one column so it's useless, and see how much accuracy drops.\nA big drop means the model leaned on that column.", x = "drop in accuracy when this column is shuffled", y = NULL) +
     ml_theme()
 }
@@ -908,7 +925,7 @@ ml_viz_shap <- function() {
   ggplot(steps) +
     geom_rect(aes(xmin = start, xmax = end, ymin = pos - 0.35, ymax = pos + 0.35, fill = kind)) +
     scale_y_reverse(breaks = steps$pos, labels = steps$term) +
-    scale_fill_manual(values = c(base = ML_GRAY, `pushes toward kudzu` = ML_KUDZU, `pushes away` = ML_NOT, total = ML_BLUE)) +
+    scale_fill_manual(values = c(base = ML_HAZE_DARK, `pushes toward kudzu` = ML_KUDZU, `pushes away` = ML_NOT, total = ML_MARK)) +
     labs(title = "SHAP: why the model scored one pixel the way it did", subtitle = "Start from the average prediction, then each variable pushes it up or down. Illustrative numbers.", x = "predicted chance of kudzu", y = NULL, fill = NULL) +
     ml_theme()
 }
@@ -1070,8 +1087,8 @@ ml_nn_render <- function(st) {
                sprintf("Output\n= %s", fmt(out_val)))
   n$off <- n$name %in% ML_NN_CANDIDATES$label[st$selected]
   ggplot() +
-    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_GRAY, arrow = arrow(length = unit(0.18, "cm"))) +
-    geom_label(data = e, aes(x = lx, y = ly, label = paste0("w = ", w)), size = 3.2, color = ML_BLUE, fill = "white", linewidth = 0, label.padding = unit(0.12, "lines")) +
+    geom_segment(data = e, aes(x = x, y = y, xend = xend, yend = yend), color = ML_SOFT, arrow = arrow(length = unit(0.18, "cm"))) +
+    geom_label(data = e, aes(x = lx, y = ly, label = paste0("w = ", w)), size = 3.2, color = ML_DATA, fill = "white", linewidth = 0, label.padding = unit(0.12, "lines")) +
     geom_point(data = n, aes(x, y, fill = off), shape = 21, size = 22, color = "black") +
     geom_text(data = n, aes(x, y, label = label), size = 3.5) +
     scale_fill_manual(values = c(`TRUE` = "#bbbbbb", `FALSE` = "white"), guide = "none") +
@@ -1136,10 +1153,10 @@ ML_GD_BIG <- ml_gd_run(1.1, 2)
 ml_gd_render <- function(st) {
   curve <- data.frame(w = seq(-2, 8, length.out = 300))
   curve$err <- ml_gd_error(curve$w)
-  g <- ggplot(curve, aes(w, err)) + geom_line(linewidth = 1.1)
+  g <- ggplot(curve, aes(w, err)) + geom_line(linewidth = 1.8, color = ML_HAZE_DARK)
   if (nrow(st$points) > 0) {
-    g <- g + geom_vline(xintercept = st$points$x[1], linetype = "dotted", color = ML_PURPLE, linewidth = 1) +
-      annotate("label", x = st$points$x[1], y = 24, label = "your guess", color = ML_PURPLE, size = 3.5)
+    g <- g + geom_vline(xintercept = st$points$x[1], linetype = "dotted", color = ML_MARK, linewidth = 1.3) +
+      annotate("label", x = st$points$x[1], y = 24, label = "your guess", fill = ML_MARK, color = ML_DATA2, size = 3.5)
   }
   add_path <- function(g, ws, color) {
     ws <- c(0, ws)
@@ -1149,11 +1166,11 @@ ml_gd_render <- function(st) {
     g + geom_path(data = d, color = color, arrow = arrow(length = unit(0.2, "cm")), linewidth = 0.8) + geom_point(data = d, color = color, size = 2.5)
   }
   if (length(st$tables) > 0 && isTRUE(st$locked)) {
-    g <- add_path(g, st$tables[[1]][, 5], ML_BLUE)
-    g <- add_path(g, st$tables[[2]][, 5], "#e08214")
+    g <- add_path(g, st$tables[[1]][, 5], ML_DATA)
+    g <- add_path(g, st$tables[[2]][, 5], ML_DATA2)
   }
   g + coord_cartesian(xlim = c(-2, 8), ylim = c(0, 27)) +
-    labs(x = "weight", y = "error", subtitle = if (isTRUE(st$locked)) "Blue: step size 0.25. Orange: step size 1.1. Points appear as you fill in the new weights." else "Click where you think the weight will be after 4 steps, then lock it in.") +
+    labs(x = "weight", y = "error", subtitle = if (isTRUE(st$locked)) "Teal: step size 0.25. Dark: step size 1.1. Points appear as you fill in the new weights." else "Click where you think the weight will be after 4 steps, then lock it in.") +
     ml_theme()
 }
 
@@ -1227,20 +1244,20 @@ ml_mountain_plot <- function(start, step, restarts) {
   final <- tail(path, 1)
   stuck <- ml_mountain_f(top) - ml_mountain_f(final) > 0.3
   g <- ggplot(data.frame(x = xs, y = ml_mountain_f(xs)), aes(x, y)) +
-    geom_area(fill = "#d9d2c3") +
+    geom_area(fill = ML_MIST) +
     geom_line(linewidth = 1)
   if (isTRUE(restarts)) {
-    g <- g + geom_point(data = data.frame(x = finals, y = ml_mountain_f(finals)), shape = 1, size = 3.5, color = ML_GRAY)
+    g <- g + geom_point(data = data.frame(x = finals, y = ml_mountain_f(finals)), shape = 1, size = 3.5, color = ML_DATA2)
   }
-  g + geom_point(data = data.frame(x = path, y = ml_mountain_f(path)), color = ML_BLUE, size = 1.5) +
-    annotate("point", x = top, y = ml_mountain_f(top), shape = 24, size = 4, fill = "gold") +
-    annotate("point", x = final, y = ml_mountain_f(final), shape = 22, size = 6, fill = ML_RED) +
+  g + geom_point(data = data.frame(x = path, y = ml_mountain_f(path)), color = ML_DATA, size = 1.5) +
+    annotate("point", x = top, y = ml_mountain_f(top), shape = 24, size = 4, fill = ML_MARK) +
+    annotate("point", x = final, y = ml_mountain_f(final), shape = 22, size = 6, fill = ML_DATA2) +
     annotate("label", x = final, y = ml_mountain_f(final) + 1.1, label = "car", size = 3.6) +
     labs(
       title = if (stuck) "The car stopped on a side hill" else "The car reached the top",
       subtitle = sprintf(
         "Each move: look one step left and one step right, and drive to whichever is higher. Stop when neither is higher.\n%s",
-        if (isTRUE(restarts)) "Gray circles: where each of the 6 starting spots ended up. The car shown is the best of them." else "Gold triangle: the true top."
+        if (isTRUE(restarts)) "Open circles: where each of the 6 starting spots ended up. The car shown is the best of them." else "Orange triangle: the true top."
       ),
       x = "position (a model's settings)", y = "height (how good the model is)"
     ) +
@@ -1258,7 +1275,7 @@ ml_viz_relu <- function() {
   d <- data.frame(x = seq(-3, 3, length.out = 200))
   d$y <- pmax(d$x, 0)
   ggplot(d, aes(x, y)) +
-    geom_line(linewidth = 1.3, color = ML_BLUE) +
+    geom_line(linewidth = 1.3, color = ML_DATA) +
     labs(title = "ReLU: the bend between layers", subtitle = "Negative in, 0 out. Positive in, unchanged out.", x = "weighted sum going into a node", y = "what the node passes on") +
     ml_theme()
 }
@@ -1279,9 +1296,9 @@ ml_viz_training_curves <- function(show_stop = TRUE) {
     g <- g + geom_vline(xintercept = 22, linetype = "dashed") +
       annotate("text", x = 23, y = 7, label = "stop here:\nvalidation error\nis lowest", hjust = 0, size = 3.6)
   }
-  g + scale_color_manual(values = c(`training data` = ML_BLUE, `validation data` = ML_RED)) +
+  g + scale_color_manual(values = c(`training data` = ML_DATA, `validation data` = ML_DATA2)) +
     scale_x_continuous(breaks = seq(0, 60, 10)) +
-    labs(title = "Training curves", subtitle = if (show_stop) "Error on the training data keeps falling. Error on held-out validation data turns back up\nonce the network starts memorizing." else "Blue: error on the training data. Red: error on held-out validation data.", x = "training rounds (epochs)", y = "error", color = NULL) +
+    labs(title = "Training curves", subtitle = if (show_stop) "Error on the training data keeps falling. Error on held-out validation data turns back up\nonce the network starts memorizing." else "Teal: error on the training data. Dark: error on held-out validation data.", x = "training rounds (epochs)", y = "error", color = NULL) +
     ml_theme()
 }
 
@@ -1344,7 +1361,7 @@ ml_sepia_render <- function(st) {
   ggplot() +
     geom_tile(data = d, aes(x, y), fill = d$orig, color = "white", width = 0.95, height = 0.95) +
     geom_tile(data = s, aes(x, y), fill = s$fill, color = "white", width = 0.95, height = 0.95) +
-    geom_text(data = s, aes(x, y, label = txt), color = ML_GRAY, size = 5) +
+    geom_text(data = s, aes(x, y, label = txt), color = ML_SOFT, size = 5) +
     geom_tile(data = picked, aes(x, y), fill = NA, color = "black", linewidth = 1.6, width = 0.88, height = 0.88) +
     geom_text(data = picked, aes(x, y), label = "cap", fontface = "bold", size = 3.6) +
     annotate("text", x = c(2.5, 7.5), y = 4.85, label = c("Original", "Your sepia"), fontface = "bold", size = 4.3) +
@@ -1465,11 +1482,11 @@ ml_kernel_render <- function(st) {
   ggplot() +
     geom_tile(data = img, aes(x, y), fill = grDevices::gray(img$v / 100), color = "white") +
     geom_text(data = img, aes(x, y, label = v), color = ifelse(img$v < 50, "white", "black"), size = 3.6) +
-    geom_tile(data = ker, aes(x, y), fill = "#e8eef7", color = "white") +
-    geom_text(data = ker, aes(x, y, label = v), size = 4.2, color = ML_BLUE) +
+    geom_tile(data = ker, aes(x, y), fill = ML_PALE, color = "white") +
+    geom_text(data = ker, aes(x, y, label = v), size = 4.2, color = ML_DATA) +
     geom_tile(data = out, aes(x, y), fill = out$fill, color = "white") +
     geom_text(data = out, aes(x, y, label = txt), color = out$tcol, size = 3.8) +
-    geom_tile(data = picked, aes(x, y), fill = NA, color = "#e08214", linewidth = 1.8, width = 0.9, height = 0.9) +
+    geom_tile(data = picked, aes(x, y), fill = NA, color = ML_MARK, linewidth = 1.8, width = 0.9, height = 0.9) +
     annotate("text", x = c(2, 7.5, 12), y = c(4.9, 3.9, 3.9), label = c("Image (5 x 5)", "Window (3 x 3)", "Output (3 x 3)"), fontface = "bold", size = 4) +
     coord_fixed(xlim = c(-0.6, 13.6), ylim = c(-0.6, 5.2)) +
     labs(subtitle = sprintf("Click the output cells you predict will be strong edges (%d or more). Click again to unselect.", ML_KERNEL_EDGE)) +
@@ -1515,7 +1532,7 @@ ml_viz_unet_yolo <- function() {
   g$base <- ifelse(g$kudzu, "#3a7d2c", sample(c("#a7b98a", "#b9c79c", "#9fae80"), nrow(g), replace = TRUE))
   a <- g
   a$panel <- "U-Net: a label for every pixel"
-  a$fill <- ifelse(a$kudzu, "#e7298a", a$base)
+  a$fill <- ifelse(a$kudzu, ML_MARK, a$base)
   b <- g
   b$panel <- "YOLO: a box around each object"
   b$fill <- b$base
@@ -1523,7 +1540,7 @@ ml_viz_unet_yolo <- function() {
   boxes <- data.frame(panel = "YOLO: a box around each object", xmin = c(2, 10.5), xmax = c(10, 17.5), ymin = c(6, 2.5), ymax = c(12, 7.5), lab = c("kudzu 0.94", "kudzu 0.88"))
   ggplot(d, aes(x, y)) +
     geom_tile(fill = d$fill) +
-    geom_rect(data = boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), inherit.aes = FALSE, fill = NA, color = "#e7298a", linewidth = 1.2) +
+    geom_rect(data = boxes, aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), inherit.aes = FALSE, fill = NA, color = ML_MARK, linewidth = 1.2) +
     geom_label(data = boxes, aes(x = xmin + 1.8, y = ymax + 0.6, label = lab), inherit.aes = FALSE, size = 3) +
     facet_wrap(~panel) +
     coord_fixed() +
@@ -1549,6 +1566,112 @@ ml_viz_diffusion <- function() {
     ml_blank_theme()
 }
 
+# --- Module 11 "Try it together" steps (guided_steps_ui()) ------------------
+# Numbers differ from both the worked examples and the graded exercises.
+
+# A grayscale filter, for the "learn the recipe" steps: gray = 0.299 R +
+# 0.587 G + 0.114 B (the usual brightness recipe). Rounded to 1 decimal, so
+# lm() recovers the weights to 3 decimals. course.Rmd copies it to globalenv
+# as `gray_pairs`.
+ML_GRAY_PAIRS <- local({
+  set.seed(12)
+  d <- data.frame(R = sample(20:230, 10), G = sample(20:230, 10), B = sample(20:230, 10))
+  d$gray <- round(0.299 * d$R + 0.587 * d$G + 0.114 * d$B, 1)
+  d
+})
+
+ML_GUIDED$sepia <- list(
+  list(type = "number", answer = 86.46, tol = 0.01,
+       prompt = "An orange pixel is (R, G, B) = (220, 120, 30). The new R starts with 0.393 × R. What is **0.393 × 220**?",
+       hint = "Multiply 0.393 by 220.",
+       success = "Right: 0.393 × 220 = 86.46."),
+  list(type = "number", answer = 184,
+       prompt = "Now the whole **new R**: 0.393 × 220 + 0.769 × 120 + 0.189 × 30. Round to a whole number.",
+       hint = "86.46 + 0.769 × 120 + 0.189 × 30 = 86.46 + 92.28 + 5.67. Then round.",
+       success = "Right: 86.46 + 92.28 + 5.67 = 184.41, so 184. That's under 255, so no cap."),
+  list(type = "number", answer = 164,
+       prompt = "The **new G** uses the second row of the recipe: 0.349 × R + 0.686 × G + 0.168 × B. What is it for (220, 120, 30)? Round to a whole number.",
+       hint = "0.349 × 220 + 0.686 × 120 + 0.168 × 30 = 76.78 + 82.32 + 5.04.",
+       success = "Right: 164.14, so 164. Same three inputs, different weights: each output color is its own weighted sum."),
+  list(type = "choice", answer = "gray", choices = c("Light gray (200, 200, 200)" = "gray", "Purple (150, 100, 250)" = "purple", "Red (230, 60, 60)" = "red"),
+       prompt = "Which of these pixels gets its **new R capped** at 255?",
+       hint = "Green has the biggest weight (0.769) in the new-R recipe. Work out the new R for the one with the most green, or use the gray shortcut: new R = 1.351 × v.",
+       success = "Right: 1.351 × 200 = 270.2, over 255. The purple pixel's big blue value barely counts (183.1), and the red one has little green (147.87).")
+)
+
+ML_GUIDED$learn_recipe <- list(
+  list(type = "choice", answer = "gray", choices = c("gray" = "gray", "R" = "R", "R, G and B" = "rgb"),
+       prompt = "`gray_pairs` holds 10 pixels' colors (`R`, `G`, `B`) and the brightness a grayscale filter gave each one (`gray`). In `lm(gray ~ R + G + B, data = gray_pairs)`, which column is being **predicted**?",
+       hint = "The column on the left of `~` is the outcome.",
+       success = "Right: `gray` is the outcome, and R, G and B are the predictors. lm() will find one weight for each."),
+  list(type = "code", answer = "R + G + B",
+       template = "model <- lm(gray ~ ___, data = gray_pairs)\nround(coef(model), 3)",
+       prompt = "Fill in the blank so the model uses all three colors as predictors, and run it.",
+       hint = "List the three predictor columns after `~`, joined with `+`.",
+       success = "That's the grayscale recipe, found from nothing but before-and-after pixels."),
+  list(type = "number", answer = 0.587, tol = 0.002,
+       prompt = "What weight did lm() find for **G**?",
+       hint = "Read the number under `G` in the output.",
+       success = "Right: about 0.587."),
+  list(type = "choice", answer = "G", choices = c("Red" = "R", "Green" = "G", "Blue" = "B"),
+       prompt = "So which color counts most toward how bright a pixel looks?",
+       hint = "Which of the three weights is biggest?",
+       success = "Right: green, by far. Our eyes are most sensitive to green, and the filter was built to match. lm() didn't know that; it just read it off the data.")
+)
+
+ML_GUIDED$window <- list(
+  list(type = "choice", answer = "r3", choices = c("Rows 3-5, columns 1-3" = "r3", "Rows 1-3, columns 3-5" = "r1", "Rows 2-4, columns 2-4" = "r2"),
+       prompt = "A 3 × 3 window slides across a 5 × 5 image. Which image rows and columns does **output row 3, column 1** use?",
+       hint = "The patch's top-left corner is image row 3, column 1. Count 3 rows down and 3 columns across from there.",
+       success = "Right: rows 3-5, columns 1-3."),
+  list(type = "number", answer = 0,
+       prompt = "Here is that patch:\n\n```\n30  30  30\n30  30  30\n70  70  70\n```\n\nUse the left-to-right window from above (-1 on the left, 0 in the middle, 1 on the right). What is the output? (Shortcut: right column's sum minus left column's sum.)",
+       hint = "Right column: 30 + 30 + 70. Left column: 30 + 30 + 70. Subtract.",
+       success = "Right: 130 - 130 = 0."),
+  list(type = "choice", answer = "updown", choices = c("The brightness changes from top to bottom, not left to right" = "updown", "The patch has no bright pixels" = "dark", "The window made a mistake" = "mistake"),
+       prompt = "There's clearly an edge in that patch. Why did the window give 0?",
+       hint = "Compare the left column with the right column. Then compare the top row with the bottom row.",
+       success = "Right. This window only reacts when brightness changes from left to right. This edge runs the other way."),
+  list(type = "number", answer = 120,
+       prompt = "Now use a window that has **-1 on the whole top row, 0 in the middle row and 1 on the whole bottom row**. What is its output for the same patch? (Shortcut: bottom row's sum minus top row's sum.)",
+       hint = "Bottom row: 70 + 70 + 70. Top row: 30 + 30 + 30. Subtract.",
+       success = "Right: 210 - 90 = 120. A different window finds a different kind of edge. An image network learns many windows like these, each one finding its own pattern.")
+)
+
+ML_GUIDED$find <- list(
+  list(type = "number", answer = 2300, tol = 0.5,
+       prompt = "A pixel-labeling model (like U-Net) marks **23 pixels** of a drone image as kudzu. Each pixel covers 10 m × 10 m = **100 m²**. What is the kudzu area, in m²?",
+       hint = "Each kudzu pixel adds 100 m². Multiply.",
+       success = "Right: 23 × 100 = 2,300 m². Counting labeled pixels is how a pixel-labeling model measures area."),
+  list(type = "number", answer = 20, tol = 0.5,
+       prompt = "A box-drawing model (like YOLO) puts a box **4 pixels wide and 5 pixels tall** around one patch. How many pixels does the box cover?",
+       hint = "A box's pixel count is its width times its height.",
+       success = "Right: 4 × 5 = 20 pixels."),
+  list(type = "number", answer = 600, tol = 0.5,
+       prompt = "Inside that box, the pixel-labeling model says only **14** pixels are kudzu. If you used the box as the patch's area, how many m² too much would you report?",
+       hint = "The box has 20 pixels but only 14 are kudzu. Each extra pixel is 100 m².",
+       success = "Right: (20 - 14) × 100 = 600 m² too much. A box always includes ground around the patch."),
+  list(type = "choice", answer = "boxes", choices = c("Boxes: one per patch" = "boxes", "A label for every pixel" = "pixels"),
+       prompt = "Now the question is **how many separate kudzu patches** are along a highway. Which output answers that most directly?",
+       hint = "Which output gives you one thing per patch, ready to count?",
+       success = "Right: count the boxes. Use pixel labels for area, boxes for finding and counting.")
+)
+
+ML_GUIDED$when11 <- list(
+  list(type = "choice", answer = "no", choices = c("Yes: shapes and textures matter here" = "yes", "No: it's a table of numbers, one row per site" = "no"),
+       prompt = "**Case:** a team has a spreadsheet with one row per stream site: water temperature, pH, canopy cover and whether trout were found. Is there an **image** here, where neighboring pixels and shapes matter?",
+       hint = "Look at what one row is. Is anything arranged in a grid, with neighbors?",
+       success = "Right: it's a table. Its columns have no neighbors to look at."),
+  list(type = "choice", answer = "few", choices = c("Plenty" = "plenty", "Too few to train an image network" = "few"),
+       prompt = "**Second case:** another team has **15** drone photos, each with every pigweed plant outlined by hand. Is that enough labeled data to train an image network from scratch?",
+       hint = "Image networks learn millions of weights. How many examples does that take?",
+       success = "Right: 15 is far too few. They'd need thousands, or a pretrained network they can adapt with a few hundred."),
+  list(type = "choice", answer = "first", choices = c("The stream table: no" = "first", "The drone photos: no" = "second"),
+       prompt = "Which case is a poor fit for an image network **however much data it has**?",
+       hint = "One problem can be fixed by collecting more labels. The other can't.",
+       success = "Right. The trout table has no image structure, so a linear model or a random forest fits it better. The drone project is a good fit once it has enough labels.")
+)
+
 # ===========================================================================
 # Module 12: neural networks for sequences
 # ===========================================================================
@@ -1573,21 +1696,21 @@ ML_BUCKET_PEAK <- which.max(ML_BUCKET[, "flow"])
 
 ml_bucket_render <- function(st) {
   g <- ggplot() +
-    geom_col(data = data.frame(step = 1:6, rain = ML_BUCKET_RAIN / 4), aes(step, rain), fill = "#9ecae1", width = 0.5, alpha = 0.7) +
-    geom_text(data = data.frame(step = 1:6, rain = ML_BUCKET_RAIN), aes(step, rain / 4 + 0.35, label = paste0("rain ", rain)), size = 3.3, color = "#3182bd")
+    geom_col(data = data.frame(step = 1:6, rain = ML_BUCKET_RAIN / 4), aes(step, rain), fill = ML_MIST, width = 0.5, alpha = 0.7) +
+    geom_text(data = data.frame(step = 1:6, rain = ML_BUCKET_RAIN), aes(step, rain / 4 + 0.35, label = paste0("rain ", rain)), size = 3.3, color = ML_DATA)
   if (nrow(st$points) > 0) {
-    g <- g + geom_line(data = st$points, aes(x, y), color = ML_PURPLE, linetype = "dashed", linewidth = 1) +
-      geom_point(data = st$points, aes(x, y), color = ML_PURPLE, size = 2.5)
+    g <- g + geom_line(data = st$points, aes(x, y), color = ML_MARK, linetype = "dashed", linewidth = 1.3) +
+      geom_point(data = st$points, aes(x, y), color = ML_MARK, size = 2.5)
   }
   if (length(st$tables) > 0 && isTRUE(st$locked)) {
     f <- st$tables[[1]][, 6]
     d <- data.frame(step = 1:6, flow = f)[!is.na(f), ]
-    if (nrow(d) > 0) g <- g + geom_line(data = d, aes(step, flow), color = ML_BLUE, linewidth = 1.2) + geom_point(data = d, aes(step, flow), color = ML_BLUE, size = 2.8)
+    if (nrow(d) > 0) g <- g + geom_line(data = d, aes(step, flow), color = ML_DATA, linewidth = 1.2) + geom_point(data = d, aes(step, flow), color = ML_DATA, size = 2.8)
   }
   g + scale_x_continuous(breaks = 1:6) +
     coord_cartesian(xlim = c(0.5, 6.5), ylim = c(0, 10)) +
     labs(x = "time step", y = "flow out",
-         subtitle = if (isTRUE(st$locked)) "Purple dashed: your sketch. Blue: the flow you calculate." else "Sketch the flow you expect: click once above each time step (at least 4), then lock it in.") +
+         subtitle = if (isTRUE(st$locked)) "Orange dashed: your sketch. Teal: the flow you calculate." else "Sketch the flow you expect: click once above each time step (at least 4), then lock it in.") +
     ml_theme()
 }
 
@@ -1622,7 +1745,7 @@ ml_bucket_check <- function(st) {
 ML_SPECS$bucket <- list(
   mode = "points", snap_x = 1:6, lock = TRUE,
   lock_check = function(st) if (nrow(st$points) < 4) "Sketch at least 4 time steps first: click above a step at the flow you expect." else NULL,
-  locked_message = "Locked in. Now work through the table -- your calculated flow will appear in blue.",
+  locked_message = "Locked in. Now work through the table -- your calculated flow will appear in teal.",
   plot_width = 600, plot_height = 360,
   tables = list(
     list(caption = "The bucket, one step at a time (forget gate keeps 0.5, input gate lets in 0.5)", data = data.frame(
@@ -1642,12 +1765,12 @@ ML_ATTN$weight <- ML_ATTN$score / sum(ML_ATTN$score)
 ML_ATTN_AVG <- sum(ML_ATTN$weight * ML_ATTN$flow)
 
 ml_attn_render <- function(st) {
-  g <- ggplot() + geom_hline(yintercept = 0, color = ML_GRAY)
+  g <- ggplot() + geom_hline(yintercept = 0, color = ML_SOFT)
   if (nrow(st$points) > 0) {
-    g <- g + geom_col(data = st$points, aes(x, y), fill = ML_BLUE, width = 0.55, alpha = 0.85) +
+    g <- g + geom_col(data = st$points, aes(x, y), fill = ML_MARK, width = 0.55, alpha = 0.85) +
       geom_text(data = st$points, aes(x, y + 0.025, label = sprintf("%.2f", y)), size = 3.4)
   }
-  if (isTRUE(st$passed)) g <- g + geom_point(data = ML_ATTN, aes(day, weight), shape = 23, size = 3, fill = "gold")
+  if (isTRUE(st$passed)) g <- g + geom_point(data = ML_ATTN, aes(day, weight), shape = 23, size = 3, fill = ML_DATA2)
   g + scale_x_continuous(breaks = 1:5, labels = paste0(1:5, " day", c("", "s", "s", "s", "s"), " ago")) +
     coord_cartesian(xlim = c(0.5, 5.5), ylim = c(0, 0.6)) +
     labs(x = NULL, y = "attention weight", subtitle = "Draw each day's weight as a bar: click above the day at the height of its weight.") +
@@ -1696,14 +1819,120 @@ ml_viz_forecast <- function() {
   fut$flow <- 20 + 6 * sin(fut$day / 4)
   fut$spread <- 1.5 + 0.55 * (fut$day - 30)
   ggplot() +
-    geom_ribbon(data = fut, aes(day, ymin = flow - spread, ymax = flow + spread), fill = ML_BLUE, alpha = 0.2) +
+    geom_ribbon(data = fut, aes(day, ymin = flow - spread, ymax = flow + spread), fill = ML_DATA, alpha = 0.2) +
     geom_line(data = past, aes(day, flow), linewidth = 1) +
-    geom_line(data = fut, aes(day, flow), color = ML_BLUE, linewidth = 1, linetype = "dashed") +
-    geom_vline(xintercept = 30.5, color = ML_GRAY) +
+    geom_line(data = fut, aes(day, flow), color = ML_DATA, linewidth = 1, linetype = "dashed") +
+    geom_vline(xintercept = 30.5, color = ML_SOFT) +
     annotate("text", x = 30, y = 32, label = "today", hjust = 1, size = 3.6) +
     labs(title = "A forecast and its uncertainty", subtitle = "The further ahead, the wider the band: small errors compound step after step.", x = "day", y = "flow") +
     ml_theme()
 }
+
+# --- Module 12 "Try it together" steps (guided_steps_ui()) ------------------
+# Numbers differ from both the worked examples and the graded exercises.
+
+ML_GUIDED$bucket <- list(
+  list(type = "number", answer = 4,
+       prompt = "Same bucket (keep half, let half the rain in), now with rain of **8, 4 and 0**. The bucket starts empty. At step 1, what is the **water in** (0.5 × rain)?",
+       hint = "Half of step 1's rain: 0.5 × 8.",
+       success = "Right: 0.5 × 8 = 4."),
+  list(type = "number", answer = 0,
+       prompt = "What is step 1's **flow out** (0.5 × storage before)?",
+       hint = "The bucket started empty. What is half of the storage before step 1?",
+       success = "Right: 0. The rain only just got in, so nothing leaves yet. Storage after step 1 is 0 + 4 = 4."),
+  list(type = "number", answer = 4,
+       prompt = "What is step 2's **storage before**?",
+       hint = "Each step's storage before is the previous step's storage after.",
+       success = "Right: 4, carried over from step 1. That carried-over number is the bucket's memory."),
+  list(type = "number", answer = 2,
+       prompt = "What is step 2's **flow out**?",
+       hint = "0.5 × storage before = 0.5 × 4.",
+       success = "Right: 2. Step 1's rain is leaving now, one step late."),
+  list(type = "number", answer = 4,
+       prompt = "What is step 2's **storage after** (kept + water in)? Step 2's rain is 4.",
+       hint = "Kept = 0.5 × 4 = 2. Water in = 0.5 × 4 = 2. Add them.",
+       success = "Right: 2 + 2 = 4."),
+  list(type = "number", answer = 2,
+       prompt = "Step 3 has **no rain**. What is its flow out?",
+       hint = "Storage before step 3 is step 2's storage after, 4. Take half.",
+       success = "Right: 0.5 × 4 = 2. Water is still flowing out on a dry day, because the bucket remembers earlier rain. A model that only sees today's rain (0) can't know that.")
+)
+
+ML_GUIDED$lstm <- list(
+  list(type = "number", answer = 12,
+       prompt = "An LSTM's memory is **20** before today. Today's input (rain) is **10**. The forget gate is **0.6** and the input gate is **0.3**. How much memory is **kept** (forget gate × memory before)?",
+       hint = "0.6 × 20.",
+       success = "Right: 0.6 × 20 = 12."),
+  list(type = "number", answer = 3,
+       prompt = "How much of today's input gets **in** (input gate × input)?",
+       hint = "0.3 × 10.",
+       success = "Right: 0.3 × 10 = 3."),
+  list(type = "number", answer = 15,
+       prompt = "What is the **memory after** today (kept + in)?",
+       hint = "Add the two numbers you just found.",
+       success = "Right: 12 + 3 = 15. Same shape as the bucket, with different gate values."),
+  list(type = "choice", answer = "low", choices = c("Forget gate 0.2" = "low", "Forget gate 0.9" = "high"),
+       prompt = "Over a long dry spell (no input at all), which forget gate makes the memory **fade faster**?",
+       hint = "Each step keeps forget gate × memory. Try both on a memory of 100.",
+       success = "Right: 0.2 keeps only a fifth each step (100, 20, 4, ...). With 0.9, memory fades slowly (100, 90, 81, ...)."),
+  list(type = "choice", answer = "learned", choices = c("You choose them, like the bucket's 0.5" = "chosen", "They're learned from data, and change with the input" = "learned", "They're always 0.5" = "half"),
+       prompt = "In a real LSTM, where do the gate values come from?",
+       hint = "What's different between your bucket and an LSTM?",
+       success = "Right. Each gate is set by a small neuron, so its weights are learned in training, and the gate can open wider in a storm than on a dry day.")
+)
+
+ML_GUIDED$attention <- list(
+  list(type = "number", answer = 5,
+       prompt = "To predict today, a model gives three earlier days these **scores**: 1 day ago **2**, 2 days ago **2**, 3 days ago **1**. What is the **total score**?",
+       hint = "Add the three scores.",
+       success = "Right: 2 + 2 + 1 = 5."),
+  list(type = "number", answer = 0.4,
+       prompt = "What is the **weight** for 1 day ago (score / total)?",
+       hint = "2 / 5.",
+       success = "Right: 2 / 5 = 0.4. The weights are 0.4, 0.4 and 0.2, and they add up to 1."),
+  list(type = "number", answer = 8,
+       prompt = "The flows on those days were **4** (1 day ago), **9** (2 days ago) and **14** (3 days ago). What is the **weighted average flow** (add up weight × flow)?",
+       hint = "0.4 × 4 + 0.4 × 9 + 0.2 × 14.",
+       success = "Right: 1.6 + 3.6 + 2.8 = 8.0."),
+  list(type = "choice", answer = "same", choices = c("They'd double too" = "double", "They'd stay the same" = "same", "They'd add up to 2" = "two"),
+       prompt = "If every score were **doubled** (4, 4, 2), what would happen to the weights?",
+       hint = "The total doubles too. What's 4 / 10?",
+       success = "Right: 4 / 10 is still 0.4. Only how the scores compare to each other matters, which is why the weights always add up to 1.")
+)
+
+ML_GUIDED$forecast <- list(
+  list(type = "number", answer = 5,
+       prompt = "A forecast's uncertainty band reaches **2 + 1.5 × (days ahead)** above and below the forecast. How far does it reach **2 days** ahead?",
+       hint = "2 + 1.5 × 2.",
+       success = "Right: 2 + 3 = 5, so the forecast could be off by 5 either way."),
+  list(type = "number", answer = 11,
+       prompt = "How far does it reach **6 days** ahead?",
+       hint = "2 + 1.5 × 6.",
+       success = "Right: 2 + 9 = 11. More than twice as uncertain as 2 days ahead."),
+  list(type = "number", answer = 4,
+       prompt = "A reservoir manager can only act on a forecast that's off by **8 or less**. What is the **most days ahead** they can trust it?",
+       hint = "Try 3, 4 and 5 days: which is the last one where 2 + 1.5 × days is 8 or less?",
+       success = "Right: 4 days ahead reaches 2 + 6 = 8. At 5 days it's 9.5, too wide."),
+  list(type = "choice", answer = "feedback", choices = c("Each day's prediction is fed back in, so its error carries into the next" = "feedback", "The model gets lazier further out" = "lazy", "Weather is random after 4 days" = "random"),
+       prompt = "Why does the band keep widening?",
+       hint = "Where do the inputs for day 2 of the forecast come from?",
+       success = "Right. The model uses its own predictions as inputs, so small errors build up step after step.")
+)
+
+ML_GUIDED$when12 <- list(
+  list(type = "choice", answer = "short", choices = c("Long enough" = "long", "Too short to train a sequence network" = "short"),
+       prompt = "**Case:** a new stream sensor has recorded water temperature every hour for **6 weeks**. Is that long enough to train an LSTM or a transformer?",
+       hint = "These networks need many years of patterns: seasons, storms, droughts.",
+       success = "Right: 6 weeks hasn't seen a single full season. A simple model with lagged columns (yesterday's and the day before's temperature) will do as well."),
+  list(type = "choice", answer = "no", choices = c("Yes" = "yes", "No: the river changed" = "no"),
+       prompt = "**Second case:** a team has **30 years** of daily flow, but a large reservoir was finished upstream last year. Will the next few years behave like the 30 years the model learns from?",
+       hint = "What does a reservoir do to how fast rain reaches the gauge?",
+       success = "Right: the reservoir changes how the river responds to rain, so the old patterns no longer hold."),
+  list(type = "choice", answer = "retrain", choices = c("Use all 30 years as is: more data is always better" = "asis", "Treat its forecasts with caution, and retrain as data from after the reservoir builds up" = "retrain"),
+       prompt = "So what should the team do?",
+       hint = "Can more years of the old river teach the model about the new one?",
+       success = "Right. Sequence models assume the future behaves like the past, so check that before trusting one.")
+)
 
 # ===========================================================================
 # Module 13: data as points in space
@@ -1724,13 +1953,13 @@ ml_nb_render <- function(st) {
   d <- ML_NB_POINTS
   picked <- d[st$selected, , drop = FALSE]
   g <- ggplot(d, aes(x, y))
-  if (nrow(picked) > 0) g <- g + geom_segment(data = picked, aes(x = ML_NB_NEW[1], y = ML_NB_NEW[2], xend = x, yend = y), linetype = "dashed", color = ML_GRAY)
-  g + geom_point(data = picked, aes(x, y), shape = 21, size = 9, fill = "#ffe680", color = "#d4a000") +
+  if (nrow(picked) > 0) g <- g + geom_segment(data = picked, aes(x = ML_NB_NEW[1], y = ML_NB_NEW[2], xend = x, yend = y), linetype = "dashed", color = ML_SOFT)
+  g + geom_point(data = picked, aes(x, y), shape = 21, size = 9, fill = "#FBEBD2", color = ML_MARK) +
     geom_point(aes(color = class, shape = class), size = 3.5) +
     geom_text(aes(label = label), nudge_y = 0.22, size = 3.4) +
     annotate("point", x = ML_NB_NEW[1], y = ML_NB_NEW[2], shape = 8, size = 5, stroke = 1.3) +
     annotate("text", x = ML_NB_NEW[1], y = ML_NB_NEW[2] - 0.3, label = "new pixel (4, 3)", size = 3.4) +
-    scale_color_manual(values = c(Kudzu = ML_KUDZU, Forest = "#1f4e79", Field = "#d4a000")) +
+    scale_color_manual(values = c(Kudzu = ML_KUDZU, Forest = ML_DATA2, Field = ML_SUN_DARK)) +
     coord_fixed(xlim = c(0.8, 7), ylim = c(0.5, 5.2)) +
     scale_x_continuous(breaks = 1:7) +
     scale_y_continuous(breaks = 1:5) +
@@ -1784,7 +2013,7 @@ ml_change_render <- function(st) {
   ggplot(d, aes(x, y)) +
     geom_tile(aes(fill = state), color = "white", linewidth = 2, width = 0.95, height = 0.95) +
     geom_text(aes(label = txt), size = 4) +
-    scale_fill_manual(values = c(changed = "#fdae61", `not marked` = "#d9ead3"), drop = FALSE) +
+    scale_fill_manual(values = c(changed = ML_MARK, `not marked` = ML_PALE), drop = FALSE) +
     coord_fixed() +
     labs(fill = NULL, subtitle = "The map: click each pixel that changed (moved more than 1.5). Click again to unselect.") +
     ml_blank_theme()
@@ -1822,8 +2051,8 @@ ml_viz_pca <- function() {
   s <- p$sdev * 2.2
   arrows <- data.frame(x = ctr[1], y = ctr[2], xend = ctr[1] + v[1, ] * s, yend = ctr[2] + v[2, ] * s, lab = c("PC1: most of the spread", "PC2: what's left"), row.names = NULL)
   ggplot(d, aes(band1, band2)) +
-    geom_point(color = ML_GRAY, alpha = 0.7) +
-    geom_segment(data = arrows, aes(x = x, y = y, xend = xend, yend = yend), inherit.aes = FALSE, arrow = arrow(length = unit(0.25, "cm")), color = ML_RED, linewidth = 1.2) +
+    geom_point(color = ML_RIDGE, alpha = 0.7) +
+    geom_segment(data = arrows, aes(x = x, y = y, xend = xend, yend = yend), inherit.aes = FALSE, arrow = arrow(length = unit(0.25, "cm")), color = ML_DATA2, linewidth = 1.2) +
     geom_label(data = arrows, aes(x = xend, y = yend, label = lab), inherit.aes = FALSE, size = 3.4, hjust = 0.2) +
     coord_fixed() +
     labs(title = "PCA: turning the axes", subtitle = sprintf("Two correlated bands mostly say the same thing. PC1 alone keeps %.0f%% of the spread.", 100 * p$sdev[1]^2 / sum(p$sdev^2))) +
@@ -1843,7 +2072,7 @@ ml_viz_kmeans <- function() {
   ggplot(out, aes(a, b, color = group)) +
     geom_point(size = 2) +
     facet_wrap(~run) +
-    scale_color_manual(values = c("#1b9e77", "#d95f02", "#7570b3"), guide = "none") +
+    scale_color_manual(values = c(ML_DATA, ML_SUN_DARK, ML_DATA2), guide = "none") +
     coord_fixed() +
     labs(title = "k-means can get stuck too", subtitle = "Same data, same k = 3, different starting points. Start B settles on a worse grouping and stops,\nlike the car on a side hill. The usual fix: run it from many starts and keep the best.") +
     ml_theme()
@@ -1859,21 +2088,21 @@ ML_OVERFIT_BEST <- which.min(ML_OVERFIT$test)
 
 ml_overfit_render <- function(st) {
   g <- ggplot(ML_OVERFIT, aes(level, train)) +
-    geom_line(color = ML_BLUE, linewidth = 1.2) +
-    geom_point(color = ML_BLUE, size = 2.5) +
-    annotate("text", x = 5.2, y = 2.2, label = "training error", color = ML_BLUE, size = 3.6)
+    geom_line(color = ML_DATA, linewidth = 1.2) +
+    geom_point(color = ML_DATA, size = 2.5) +
+    annotate("text", x = 5.2, y = 2.2, label = "training error", color = ML_DATA, size = 3.6)
   if (nrow(st$points) > 0) {
-    g <- g + geom_line(data = st$points, aes(x, y), color = ML_PURPLE, linetype = "dashed", linewidth = 1) +
-      geom_point(data = st$points, aes(x, y), color = ML_PURPLE, size = 2.5)
+    g <- g + geom_line(data = st$points, aes(x, y), color = ML_MARK, linetype = "dashed", linewidth = 1.3) +
+      geom_point(data = st$points, aes(x, y), color = ML_MARK, size = 2.5)
   }
   if (isTRUE(st$locked)) {
-    g <- g + geom_line(aes(y = test), color = ML_RED, linewidth = 1.2) + geom_point(aes(y = test), color = ML_RED, size = 2.5) +
-      annotate("text", x = 5.5, y = 12, label = "real test error", color = ML_RED, size = 3.6)
+    g <- g + geom_line(aes(y = test), color = ML_DATA2, linewidth = 1.2) + geom_point(aes(y = test), color = ML_DATA2, size = 2.5) +
+      annotate("text", x = 5.5, y = 12, label = "real test error", color = ML_DATA2, size = 3.6)
   }
   g + scale_x_continuous(breaks = 1:6, labels = c("1\n(simple)", 2:5, "6\n(complex)")) +
     coord_cartesian(ylim = c(0, 14)) +
     labs(x = "model complexity", y = "error (RMSE)",
-         subtitle = if (isTRUE(st$locked)) "Purple dashed: your sketch. Red: the real test error." else "Sketch what you expect the error on NEW data to look like: click above each level (at least 4), then lock it in.") +
+         subtitle = if (isTRUE(st$locked)) "Orange dashed: your sketch. Dark: the real test error." else "Sketch what you expect the error on NEW data to look like: click above each level (at least 4), then lock it in.") +
     ml_theme()
 }
 
@@ -1890,14 +2119,14 @@ ml_overfit_check <- function(st) {
   ml_pass(sprintf(
     "Right: level %d. Training error falls every time the model gets more complex, but test error falls and then climbs, and the gap keeps widening. That widening gap is overfitting: the model is learning the training data's noise. %s",
     ML_OVERFIT_BEST,
-    if (is.na(sketch_best)) "" else if (sketch_best == ML_OVERFIT_BEST) "Your sketch put the lowest point in the right place, too." else sprintf("Your sketch put the lowest point at level %d -- compare its shape with the red curve.", sketch_best)
+    if (is.na(sketch_best)) "" else if (sketch_best == ML_OVERFIT_BEST) "Your sketch put the lowest point in the right place, too." else sprintf("Your sketch put the lowest point at level %d -- compare its shape with the dark curve.", sketch_best)
   ), summary)
 }
 
 ML_SPECS$overfit <- list(
   mode = "points", snap_x = 1:6, lock = TRUE,
   lock_check = function(st) if (nrow(st$points) < 4) "Sketch at least 4 levels first: click above a level at the error you expect on new data." else NULL,
-  locked_message = "Locked in. The real test error is now on the plot (red), and the table is below.",
+  locked_message = "Locked in. The real test error is now on the plot (dark line), and the table is below.",
   plot_width = 600, plot_height = 380,
   tables = list(
     list(caption = "Training vs. test error", data = data.frame(
@@ -1937,10 +2166,10 @@ ml_blocks_render <- function(st) {
   g <- ggplot(d, aes(x, y))
   if (isTRUE(st$revealed)) {
     v <- ml_blocks_violations(st$selected)
-    if (nrow(v) > 0) g <- g + geom_segment(data = v, aes(x = x, y = y, xend = xend, yend = yend), color = ML_RED, linewidth = 1)
+    if (nrow(v) > 0) g <- g + geom_segment(data = v, aes(x = x, y = y, xend = xend, yend = yend), color = ML_ALARM, linewidth = 1)
   }
   g + geom_point(aes(color = set, shape = set), size = 4) +
-    scale_color_manual(values = c(test = "#e08214", training = ML_BLUE)) +
+    scale_color_manual(values = c(test = ML_MARK, training = ML_DATA)) +
     coord_fixed(xlim = c(0, 10), ylim = c(0, 6)) +
     labs(x = "east (km)", y = "north (km)", color = NULL, shape = NULL,
          subtitle = sprintf("%d of %d pixels in the test set. Click pixels to move them between training and test.%s",
@@ -1988,7 +2217,7 @@ ml_viz_cv <- function() {
   d$role <- ifelse(d$chunk == d$fold, "test", "train")
   ggplot(d, aes(chunk, fold, fill = role)) +
     geom_tile(color = "white", linewidth = 1.5) +
-    scale_fill_manual(values = c(test = "#e08214", train = ML_BLUE)) +
+    scale_fill_manual(values = c(test = ML_MARK, train = ML_DATA)) +
     scale_y_reverse(breaks = 1:5, labels = paste("round", 1:5)) +
     scale_x_continuous(breaks = 1:5, labels = paste("part", 1:5)) +
     labs(title = "5-fold cross-validation", subtitle = "Split the data into 5 parts. Each round, test on one part and train on the rest.\nEvery row gets tested exactly once; report the average score.", x = NULL, y = NULL, fill = NULL) +
@@ -2009,7 +2238,7 @@ ml_viz_splits <- function() {
   ggplot(out, aes(x, y, color = role, shape = role)) +
     geom_point(size = 2.5) +
     facet_wrap(~panel) +
-    scale_color_manual(values = c(test = "#e08214", train = ML_BLUE)) +
+    scale_color_manual(values = c(test = ML_MARK, train = ML_DATA)) +
     coord_fixed() +
     labs(title = "Random vs. spatial split", subtitle = "With a random split, every test pixel has training neighbors a few meters away.\nHolding out a whole patch asks the real question: does it work somewhere new?", x = NULL, y = NULL, color = NULL, shape = NULL) +
     ml_theme()
@@ -2037,8 +2266,8 @@ ml_threshold_render <- function(st) {
   g <- ggplot(d, aes(score, row))
   if (nrow(st$points) > 0) {
     cut <- st$points$x[1]
-    g <- g + annotate("rect", xmin = cut, xmax = 1, ymin = -0.5, ymax = 1.5, fill = "#fdae61", alpha = 0.3) +
-      geom_vline(xintercept = cut, color = ML_RED, linewidth = 1.2) +
+    g <- g + annotate("rect", xmin = cut, xmax = 1, ymin = -0.5, ymax = 1.5, fill = ML_MARK, alpha = 0.3) +
+      geom_vline(xintercept = cut, color = ML_DATA2, linewidth = 1.2) +
       annotate("text", x = cut + 0.01, y = 1.42, label = sprintf("cutoff %.2f: flag everything to the right", cut), hjust = 0, size = 3.5)
   }
   g + geom_point(aes(color = class, shape = class), size = 4.5) +
@@ -2094,16 +2323,16 @@ ML_AUC <- mean(outer(ML_SCORES$score[ML_SCORES$truth == 1], ML_SCORES$score[ML_S
 
 ml_roc_render <- function(st) {
   g <- ggplot() +
-    geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = ML_GRAY) +
-    annotate("text", x = 0.72, y = 0.62, label = "guessing", angle = 45, color = ML_GRAY, size = 3.5)
+    geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = ML_SOFT) +
+    annotate("text", x = 0.72, y = 0.62, label = "guessing", angle = 45, color = ML_SOFT, size = 3.5)
   if (isTRUE(st$passed)) {
     curve <- rbind(c(0, 0), ML_ROC[order(ML_ROC[, "FPR"], ML_ROC[, "TPR"]), c("FPR", "TPR")], c(1, 1))
     cd <- data.frame(FPR = curve[, 1], TPR = curve[, 2])
-    g <- g + geom_area(data = cd, aes(FPR, TPR), fill = ML_BLUE, alpha = 0.15) +
-      geom_line(data = cd, aes(FPR, TPR), color = ML_BLUE, linewidth = 1.1) +
+    g <- g + geom_area(data = cd, aes(FPR, TPR), fill = ML_DATA, alpha = 0.15) +
+      geom_line(data = cd, aes(FPR, TPR), color = ML_DATA, linewidth = 1.1) +
       annotate("text", x = 0.6, y = 0.3, label = sprintf("area under the curve = %.2f", ML_AUC), size = 4)
   }
-  g + geom_point(data = st$points, aes(x, y), size = 3.5, color = ML_RED) +
+  g + geom_point(data = st$points, aes(x, y), shape = 21, size = 3.8, fill = ML_MARK, color = ML_DATA2) +
     coord_fixed(xlim = c(0, 1), ylim = c(0, 1)) +
     labs(x = "false positive rate (FPR)", y = "true positive rate (TPR)", subtitle = "Plot your three (FPR, TPR) points: click at each one.") +
     ml_theme()

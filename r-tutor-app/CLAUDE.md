@@ -247,7 +247,7 @@ belongs in each module's own `setup` chunk -- see "gradethis check chunks" below
 component MUST do both of the following, or the components silently fail to render (browser
 console: "requires Bootstrap version 5 but this page is using version 3") with no error
 surfaced to the student:
-1. Add `theme: !expr bslib::bs_theme(version = 5, bootswatch = "cerulean")` under
+1. Add `theme: !expr bslib::bs_theme(...)` (course.Rmd repeats `mountain_bs_theme()`'s arguments inline) under
    `learnr::tutorial:` in the YAML header (this affects pandoc's static template only).
 2. Also call `` `r bs5_theme_dependencies()` `` (defined in `R/tutor_utils.R`) as the return
    value of a plain (non-`context="server"`) chunk placed inside the first `##` topic (NOT
@@ -741,6 +741,33 @@ rather than a defect in this code (this project's own history already notes that
 tutor conversations were originally confirmed by a human typing in an actual browser, not
 via automated testing). **A human should confirm this one manually in a real browser**
 before considering it fully done.
+
+## Course look: the Mountain theme (2026-12-03)
+The course, the ML plots and the instructor dashboard use the app owner's course style
+("Mountain" palette; the style doc itself is private and not in the repo). Colors:
+Night `#1C2B2E`, Cream `#F4EDC4`, Haze `#E4E2D2`, Soft `#3E5357`, Mist `#A8D1CF`, Ridge
+`#5EA3AC`, Deep teal `#237485`, Sun `#F2A33A`, Sun dark `#B8650C`, Alarm red `#B83A2E`, Paper
+`#FBF8EA` (page background), Pale `#CFE3DF`. Font: Archivo (`bslib::font_google()`, bundled
+locally, so students' browsers don't contact Google). Rules: teal carries the data, Sun is the
+one accent, red only for real alarms, never Mist/Ridge/Sun text on a light background.
+- **Page theme:** `mountain_bs_theme()` (`R/tutor_utils.R`) feeds `bs5_theme_dependencies()`;
+  course.Rmd's YAML repeats the same arguments inline (the YAML runs before tutor_utils.R is
+  sourced), so change both together. Page-wide CSS (sidebar, headings, buttons, feedback,
+  lesson boxes) lives in `lesson_styles_ui()`; the module-header CSS in `module_sidebar_ui()`.
+  The sidebar is a Night band with a ridgeline strip under the title.
+- **Feedback colors mean something:** right = teal (`alert-success`), wrong answer = Sun
+  (`alert-warning`, "not yet"), and Alarm red (`alert-danger`) only when the code threw a
+  real R error (`is_error` in `exercise_server()`, the Module 7 practice server and Module 1's
+  name exercise).
+- **Plots (`R/ml_modules.R`):** role constants, not hue names: `ML_DATA` (Deep teal, main
+  series), `ML_DATA2` (Night, second series), `ML_MARK` (Sun: whatever the student placed or
+  sketched, or the one "look here" marker), `ML_SOFT`, `ML_CATS` (categories), `ML_ALARM`
+  (only the training/test leak lines in Module 14). Kudzu = Deep teal, not kudzu = Night.
+  Plot text and guided steps name these colors ("teal", "dark", "orange"), so reword them if
+  a role changes. Student-facing R code keeps plain R color names (e.g. `"darkgreen"`).
+- **Dashboard:** `DASH_THEME`, `dash_theme()` and `COLOR_*` at the top of
+  `instructor_dashboard/app.R`; the login page uses the same theme.
+- Dark mode is defined in the style doc but not built.
 
 ## Screenshots and screen recordings (planned, not started)
 **Deliberately sequenced AFTER the pilot, not before or during it** -- see "Current status"
@@ -1331,7 +1358,7 @@ future module:
      `<style>` block at the top of Module 8): the same calculation with different numbers,
      so students see every step before doing it. Keep the numbers different from the
      exercise's answers if you edit one. (The style now lives in `lesson_styles_ui()`.)
-   - **Lesson template (2026-12-03; Modules 1-6 and 8-10 done; not deployed).** Content is being reworked so every topic
+   - **Lesson template (2026-12-03; Modules 1-6 and 8-12 done; not deployed).** Content is being reworked so every topic
      builds toward a stated "I can" goal, following gradual release (I do / we do / you do),
      Clark & Mayer's e-learning principles, and *Teaching Tech Together*. Audience reminder:
      environmental science students at mixed levels, some who have never opened RStudio, so
@@ -1377,7 +1404,7 @@ future module:
      as is: renaming a topic changes its anchor and dashboard topic id). Some quiz questions
      got clearer wording (same ids and choices): `help_quiz` now shows the Usage line in the
      question, `warning_quiz` defines NA, `ggplot_warning_quiz` names the warning, and
-     `markdown_quiz`'s feedback says what Knit produces. Modules 8-9 got two new quizzes so every topic has a "Your turn": `m8_mixed_quiz` and `m9_boosting_quiz`. Module 9's forest topic shows the exercise's three trees up front (`ml_viz_forest_trees()`). Remaining: 11-15. Module goals, all approved by the app owner (2026-12-03); use them
+     `markdown_quiz`'s feedback says what Knit produces. Modules 8-9 got two new quizzes so every topic has a "Your turn": `m8_mixed_quiz` and `m9_boosting_quiz`. Module 9's forest topic shows the exercise's three trees up front (`ml_viz_forest_trees()`). Modules 11-12 (2026-12-03): guided steps `ML_GUIDED$sepia`, `learn_recipe` (uses `gray_pairs`, a grayscale filter, copied to globalenv in the ML setup chunk), `window`, `find`, `when11`, `bucket`, `lstm`, `attention`, `forecast`, `when12`; new quizzes `m11_diffusion_quiz`, `m12_gate_quiz`, `m12_forecast_quiz`; `m12_lag_quiz` moved to the bucket topic; topic renames (not yet deployed, so no dashboard history lost): "CNNs, U-Net and YOLO" -> "Finding and outlining things in images", "LSTM: a learned bucket" -> "A learned bucket: LSTM networks". **Welcome back openings:** every module except 1 and 7 now opens with a "Module N: Welcome back" topic (module goal, Before you start recap, a few sentences, the topic pattern line, and for ML modules a module tutor panel); Module 8's old "Welcome to machine learning" was split into Welcome back + "Three kinds of machine learning". Remaining: 13-15 (they still need Welcome back topics too). Module goals, all approved by the app owner (2026-12-03); use them
      word for word in each module's first and last goal boxes:
      - M1: "I can install R and RStudio, find my way around RStudio's panes, run a first line
        of code, and tell which folder R reads my files from."
